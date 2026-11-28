@@ -2,6 +2,7 @@
 
 # The linkage file that runs as part of the main
 # It will take a saved object in output
+import networkx as nx
 import anndata as ad
 import numpy as np
 import pandas as pd
@@ -10,9 +11,11 @@ import rpy2.robjects as ro
 from rpy2.robjects import numpy2ri, pandas2ri, default_converter
 from rpy2.robjects.conversion import localconverter
 from rpy2.robjects.packages import importr
-
 from rpy2.robjects import numpy2ri, pandas2ri
 from rpy2.robjects.conversion import localconverter
+
+
+# Modify as necessary
 FILE_PATH = './output/processed_dataset.h5ad'
 
 # from online, Rego through
@@ -53,7 +56,7 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     if pca_val == -1:
         pca_matrix = adata.obsm['X_pca']
     else:
-        pca_matrix = adata.obsm['X_pca'][:, pca_val]
+        pca_matrix = adata.obsm['X_pca'][:, :pca_val]
 
     metadata = adata.obs['cell_type']
     cells = adata.obs_names.to_numpy().astype(str)
@@ -83,6 +86,31 @@ def scBubbletreeToNetworkX(file, pca_val = None):
                           show_simple_count = FALSE)
     """
          )
+    bubbletree = ro.globalenv["bubbletree"]
+    # I will update code to include relabeling Initially through help with claude :P SRM
+    print(list(bubbletree.names))            # check slots in your version
+
+    tree = bubbletree.rx2("tree")            # ape::phylo
+
+    with localconverter(default_converter + numpy2ri.converter):
+        edge    = np.asarray(ro.conversion.rpy2py(tree.rx2("edge")), dtype=int)
+        lengths = np.asarray(ro.conversion.rpy2py(tree.rx2("edge.length")), dtype=float)
+
+    tip_labels = [str(t) for t in tree.rx2("tip.label")]
+    ntip  = len(tip_labels)
+    nnode = int(tree.rx2("Nnode")[0])
+
+    G = nx.DiGraph()
+    for i in range(1, ntip + nnode + 1):
+        is_tip = i <= ntip
+        G.add_node(i, is_tip=is_tip, label=tip_labels[i - 1] if is_tip else None)
+
+    for (parent, child), w in zip(edge, lengths):
+        G.add_edge(int(parent), int(child), weight=float(w))
+
+    return G
+
+# need to add it as not used as main. Quick information until then.
 scBubbletreeToNetworkX(FILE_PATH)
 
 
