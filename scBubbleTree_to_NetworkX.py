@@ -74,9 +74,11 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     ### import over into R
     with localconverter(default_converter + numpy2ri.converter + pandas2ri.converter):
         ro.globalenv['pca_matrix'] = pca_matrix
+        ro.globalenv['cells'] = ro.StrVector(cells)
 
     ro.r("""
     suppressPackageStartupMessages({library(scBubbletree)})
+    rownames(pca_matrix) <- cells
     bubbletree <- get_bubbletree_graph(x = pca_matrix,
                           r = 0.8,
                           algorithm = "Leiden",
@@ -88,13 +90,14 @@ def scBubbletreeToNetworkX(file, pca_val = None):
                           N_eff = 200,
                           round_digits = 1,
                           show_simple_count = FALSE)
+ 
     tree <- bubbletree[["tree"]]
     bt <- as.data.frame(tree$data)      
 
     bt_df <- data.frame(
         parent = as.integer(bt$parent),
         child  = as.integer(bt$node),
-         length = as.numeric(bt$branch.length),
+        length = as.numeric(bt$branch.length),
         label  = as.character(bt$label),
         is_tip = as.logical(bt$isTip),
         stringsAsFactors = FALSE)
