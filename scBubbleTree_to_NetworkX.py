@@ -7,6 +7,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import scanpy as sc
+import pickle
+from pathlib import Path
 import rpy2.robjects as ro
 from rpy2.robjects import numpy2ri, pandas2ri, default_converter
 from rpy2.robjects.conversion import localconverter
@@ -46,9 +48,12 @@ def get_optimal_pcs(adata, cum_var_thresh=0.90, min_pc_var=0.03, drop_thresh=0.0
 def scBubbletreeToNetworkX(file, pca_val = None):
 # From the processed output file that is a .h5ad pull the requisite values
 # Feed these values into scBubbleTree
-
-    adata = ad.read_h5ad(file)
+    file_obj = Path(file)
+    # making sure it's a file object. May need to revamp
+    # allows for programattic names
+    adata = ad.read_h5ad(file_obj)
 # Should I do backend loading if it's rather large? probably
+
 
     if pca_val is None:
 # programatically determine the optimal pca value
@@ -68,8 +73,6 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     ### import over into R
     with localconverter(default_converter + numpy2ri.converter + pandas2ri.converter):
         ro.globalenv['pca_matrix'] = pca_matrix
-        ro.globalenv['metadata'] = metadata
-        #ro.globalenv['marker_genes'] = marker_genes
 
     ro.r("""
     suppressPackageStartupMessages({library(scBubbletree)})
@@ -108,7 +111,8 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     for (parent, child), w in zip(edge, lengths):
         G.add_edge(int(parent), int(child), weight=float(w))
 
-    return G
+    with open(f'./output/{file_obj.stem}_nxdigraph.pkl') as f:
+        pickle.dump(G,f)
 
 # need to add it as not used as main. Quick information until then.
 scBubbletreeToNetworkX(FILE_PATH)
