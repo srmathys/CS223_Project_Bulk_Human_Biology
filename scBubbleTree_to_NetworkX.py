@@ -18,7 +18,7 @@ from rpy2.robjects.conversion import localconverter
 
 
 # Modify as necessary
-FILE_PATH = './output/processed_dataset.h5ad'
+FILE_PATH = './output/human_bone_marrow_hematopoieticd_processed.h5ad'
 
 # from online, Rego through
 def get_optimal_pcs(adata, cum_var_thresh=0.90, min_pc_var=0.03, drop_thresh=0.001):
@@ -68,6 +68,7 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     # figure out which genes are the ideal marker gene cutoff
     #marker_genes = sc.get.rank_genes_groups_df(adata, group=None)
     scbt = importr('scBubbletree')
+    #ape = importr('ape')
     base = importr('base')
 
     ### import over into R
@@ -77,41 +78,44 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     ro.r("""
     suppressPackageStartupMessages({library(scBubbletree)})
     bubbletree <- get_bubbletree_graph(x = pca_matrix,
-                          r = 1,
-                          algorithm = "original",
+                          r = 0.8,
+                          algorithm = "Leiden",
                           n_start = 20,
                           iter_max = 100,
                           knn_k = 50,
-                          cores = 1,
+                          cores = 4,
                           B = 300,
                           N_eff = 200,
                           round_digits = 1,
                           show_simple_count = FALSE)
-    """
-         )
-    bubbletree = ro.globalenv["bubbletree"]
-    # I will update code to include relabeling Initially through help with claude :P SRM
-    print(list(bubbletree.names))            # check slots in your version
+    tree <- bubbletree[["tree"]]
+    bt <- as.data.frame(tree$data)      
 
-    tree = bubbletree.rx2("tree")            # ape::phylo
+    bt_df <- data.frame(
+        parent = as.integer(bt$parent),
+        child  = as.integer(bt$node),
+         length = as.numeric(bt$branch.length),
+        label  = as.character(bt$label),
+        is_tip = as.logical(bt$isTip),
+        stringsAsFactors = FALSE)
+    bt_df <- bt_df[bt_df$parent != bt_df$child, ]   # drop the root's self-loop
+    """)
 
-    with localconverter(default_converter + numpy2ri.converter):
-        edge    = np.asarray(ro.conversion.rpy2py(tree.rx2("edge")), dtype=int)
-        lengths = np.asarray(ro.conversion.rpy2py(tree.rx2("edge.length")), dtype=float)
-
-    tip_labels = [str(t) for t in tree.rx2("tip.label")]
-    ntip  = len(tip_labels)
-    nnode = int(tree.rx2("Nnode")[0])
+    with localconverter(default_converter + pandas2ri.converter):
+        df = ro.conversion.rpy2py(ro.globalenv["bt_df"])
+    # calling it dataframe for short here
 
     G = nx.DiGraph()
-    for i in range(1, ntip + nnode + 1):
-        is_tip = i <= ntip
-        G.add_node(i, is_tip=is_tip, label=tip_labels[i - 1] if is_tip else None)
+    for _, r in df.iterrows():
+        p, c = int(r["parent"]), int(r["child"])
+        is_tip = bool(r["is_tip"])
+        G.add_node(c, is_tip=is_tip, label=str(r["label"]) if is_tip else None)
+        if p not in G:
+            G.add_node(p, is_tip=False, label=None)
+        w = r["length"]
+        G.add_edge(p, c, weight=float(w) if w == w else 0.0)   # NaN -> 0.0
 
-    for (parent, child), w in zip(edge, lengths):
-        G.add_edge(int(parent), int(child), weight=float(w))
-
-    with open(f'./output/{file_obj.stem}_nxdigraph.pkl') as f:
+    with open(f'./output/{file_obj.stem}_nx.pkl', "wb") as f:
         pickle.dump(G,f)
 
 # need to add it as not used as main. Quick information until then.
