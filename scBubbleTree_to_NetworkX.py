@@ -18,7 +18,7 @@ from rpy2.robjects.conversion import localconverter
 
 
 # Modify as necessary
-FILE_PATH = './output/human_bone_marrow_hematopoieticd_processed.h5ad'
+FILE_PATH = './output/processed_pbmc3k.h5ad'
 
 # from online, Rego through
 def get_optimal_pcs(adata, cum_var_thresh=0.90, min_pc_var=0.03, drop_thresh=0.001):
@@ -63,22 +63,22 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     else:
         pca_matrix = adata.obsm['X_pca'][:, :pca_val]
 
-    metadata = adata.obs['cell_type']
-    cells = adata.obs_names.to_numpy().astype(str)
+    #metadata = adata.obs['cell_type']
+    samples = adata.obs_names.to_numpy().astype(str)
     # figure out which genes are the ideal marker gene cutoff
     #marker_genes = sc.get.rank_genes_groups_df(adata, group=None)
     scbt = importr('scBubbletree')
-    #ape = importr('ape')
+    ape = importr('ape')
     base = importr('base')
 
     ### import over into R
     with localconverter(default_converter + numpy2ri.converter + pandas2ri.converter):
         ro.globalenv['pca_matrix'] = pca_matrix
-        ro.globalenv['cells'] = ro.StrVector(cells)
+        ro.globalenv['samples'] = ro.StrVector(samples)
 
     ro.r("""
     suppressPackageStartupMessages({library(scBubbletree)})
-    rownames(pca_matrix) <- cells
+    rownames(pca_matrix) <- samples
     bubbletree <- get_bubbletree_graph(x = pca_matrix,
                           r = 0.8,
                           algorithm = "Leiden",
@@ -90,36 +90,41 @@ def scBubbletreeToNetworkX(file, pca_val = None):
                           N_eff = 200,
                           round_digits = 1,
                           show_simple_count = FALSE)
- 
-    tree <- bubbletree[["tree"]]
-    bt <- as.data.frame(tree$data)      
+    
+    tree <- bubbletree$tree    
+    cell_clusters <- data.frame(
+        cell_id = rownames(pca_matrix),
+        bubble_cluster = bubbletree$cluster
+        )
+    
+    write.csv(bubbletree$tree_meta, file = "bubbletree_summary.csv", row.names = FALSE)
+    
+    write.csv(cell_clusters, file = "cell_bubble_assignments.csv", row.names = FALSE)
+    
+    d <- as.data.frame(bubbletree$tree$data)
+    edges <- data.frame(parent = as.integer(d$parent), child = as.integer(d$node),
+                    length = as.numeric(d$branch.length), label = as.character(d$label),
+                    is_tip = as.logical(d$isTip))
+    write.csv(edges[edges$parent != edges$child, ], "bubbletree_edges.csv", row.names = FALSE)
 
-    bt_df <- data.frame(
-        parent = as.integer(bt$parent),
-        child  = as.integer(bt$node),
-        length = as.numeric(bt$branch.length),
-        label  = as.character(bt$label),
-        is_tip = as.logical(bt$isTip),
-        stringsAsFactors = FALSE)
-    bt_df <- bt_df[bt_df$parent != bt_df$child, ]   # drop the root's self-loop
+    phy <- tryCatch(ape::as.phylo(tidytree::as_tibble(d)), error = function(e) NULL)
+    if (!is.null(phy)) ape::write.tree(phy, file = "bubbletree.nwk")
     """)
 
-    with localconverter(default_converter + pandas2ri.converter):
-        df = ro.conversion.rpy2py(ro.globalenv["bt_df"])
     # calling it dataframe for short here
-
-    G = nx.DiGraph()
-    for _, r in df.iterrows():
-        p, c = int(r["parent"]), int(r["child"])
-        is_tip = bool(r["is_tip"])
-        G.add_node(c, is_tip=is_tip, label=str(r["label"]) if is_tip else None)
-        if p not in G:
-            G.add_node(p, is_tip=False, label=None)
-        w = r["length"]
-        G.add_edge(p, c, weight=float(w) if w == w else 0.0)   # NaN -> 0.0
-
-    with open(f'./output/{file_obj.stem}_nx.pkl', "wb") as f:
-        pickle.dump(G,f)
+    #
+    # G = nx.DiGraph()
+    # for _, r in df.iterrows():
+    #     p, c = int(r["parent"]), int(r["child"])
+    #     is_tip = bool(r["is_tip"])
+    #     G.add_node(c, is_tip=is_tip, label=str(r["label"]) if is_tip else None)
+    #     if p not in G:
+    #         G.add_node(p, is_tip=False, label=None)
+    #     w = r["length"]
+    #     G.add_edge(p, c, weight=float(w) if w == w else 0.0)   # NaN -> 0.0
+    #
+    # with open(f'./output/{file_obj.stem}_nx.pkl', "wb") as f:
+    #     pickle.dump(G,f)
 
 # need to add it as not used as main. Quick information until then.
 scBubbletreeToNetworkX(FILE_PATH)
