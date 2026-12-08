@@ -18,7 +18,7 @@ from rpy2.robjects.conversion import localconverter
 
 
 # Modify as necessary
-FILE_PATH = './output/processed_pbmc3k.h5ad'
+
 
 # from online, Rego through
 def get_optimal_pcs(adata, cum_var_thresh=0.90, min_pc_var=0.03, drop_thresh=0.001):
@@ -48,7 +48,10 @@ def get_optimal_pcs(adata, cum_var_thresh=0.90, min_pc_var=0.03, drop_thresh=0.0
 def scBubbletreeToNetworkX(file, pca_val = None):
 # From the processed output file that is a .h5ad pull the requisite values
 # Feed these values into scBubbleTree
-    file_obj = Path(file)
+    if isinstance(file, Path):
+        file_obj = file
+    else:
+        file_obj = Path(file)
     # making sure it's a file object. May need to revamp
     # allows for programattic names
     adata = ad.read_h5ad(file_obj)
@@ -63,21 +66,30 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     else:
         pca_matrix = adata.obsm['X_pca'][:, :pca_val]
 
-    #metadata = adata.obs['cell_type']
     samples = adata.obs_names.to_numpy().astype(str)
-    # figure out which genes are the ideal marker gene cutoff
-    #marker_genes = sc.get.rank_genes_groups_df(adata, group=None)
+
     scbt = importr('scBubbletree')
     ape = importr('ape')
     base = importr('base')
+
+    # check that samples and matrix match
+
+    print(f"The shape of the cells input: {samples.shape}")
+    print(f"The shape of the pca_matrix:{pca_matrix.shape}")
+
 
     ### import over into R
     with localconverter(default_converter + numpy2ri.converter + pandas2ri.converter):
         ro.globalenv['pca_matrix'] = pca_matrix
         ro.globalenv['samples'] = ro.StrVector(samples)
+        ro.globalenv['file_name']= ro.StrVector([file_obj.stem]) #to get the names labled
+        ro.globalenv["out_dir"]= ro.StrVector(['./output/scbubbletree_data']) #specifcy
+
+    # Following script below
 
     ro.r("""
     suppressPackageStartupMessages({library(scBubbletree)})
+
     rownames(pca_matrix) <- samples
     bubbletree <- get_bubbletree_graph(x = pca_matrix,
                           r = 0.8,
@@ -85,7 +97,7 @@ def scBubbletreeToNetworkX(file, pca_val = None):
                           n_start = 20,
                           iter_max = 100,
                           knn_k = 50,
-                          cores = 4,
+                          cores = 1, 
                           B = 300,
                           N_eff = 200,
                           round_digits = 1,
@@ -97,19 +109,30 @@ def scBubbletreeToNetworkX(file, pca_val = None):
         bubble_cluster = bubbletree$cluster
         )
     
-    write.csv(bubbletree$tree_meta, file = "bubbletree_summary.csv", row.names = FALSE)
+    out <- function(name) file.path(out_dir, paste0(file_name, "_",name)) 
     
-    write.csv(cell_clusters, file = "cell_bubble_assignments.csv", row.names = FALSE)
+    #write.csv(markers$table, out("marker_summaries.csv"),row.names = FALSE) 
+    write.csv(bubbletree$tree_meta, out("scbt_sum.csv"), row.names = FALSE)
+    
+    write.csv(cell_clusters, out("scbt_assign.csv"), row.names = FALSE)
     
     d <- as.data.frame(bubbletree$tree$data)
     edges <- data.frame(parent = as.integer(d$parent), child = as.integer(d$node),
                     length = as.numeric(d$branch.length), label = as.character(d$label),
                     is_tip = as.logical(d$isTip))
-    write.csv(edges[edges$parent != edges$child, ], "bubbletree_edges.csv", row.names = FALSE)
+    write.csv(edges[edges$parent != edges$child, ], out("scbt_edges.csv"), row.names = FALSE)
 
     phy <- tryCatch(ape::as.phylo(tidytree::as_tibble(d)), error = function(e) NULL)
-    if (!is.null(phy)) ape::write.tree(phy, file = "bubbletree.nwk")
+    if (!is.null(phy)) ape::write.tree(phy, out("scbt.nwk"))
     """)
+
+    # add cluster assignments back into the processed datafile using csvs found
+
+
+
+    # load the exported edge list to make the initial networkx graph
+
+    #Note, this helper function in r allows ideally for
 
     # calling it dataframe for short here
     #
@@ -127,7 +150,8 @@ def scBubbletreeToNetworkX(file, pca_val = None):
     #     pickle.dump(G,f)
 
 # need to add it as not used as main. Quick information until then.
-scBubbletreeToNetworkX(FILE_PATH)
+
+scBubbletreeToNetworkX("./output/processed_data/human_bone_marrow_hematopoieticd_processed.h5ad")
 
 
 
