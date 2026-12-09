@@ -3,7 +3,7 @@
 # Helper file programmed by Sharon
 # The linkage file that runs as part of the main
 # It will take the processed data file in output
-# run scbubbletree, and export out a networkx file
+# run scbubbletree and save the information as csv files
 # saved as a pickle object
 
 import networkx as nx
@@ -59,10 +59,6 @@ def map_bubbles(adata, csv_path):
     # refiltering the dataset
     adata = adata[adata.obs["bubbles"].notna()].copy()
 
-    sc.tl.rank_genes_groups(
-        adata,
-        groupby="bubbles",
-        method="wilcoxon")
 
 
 # from online, Rego through
@@ -186,6 +182,12 @@ def scBubbletreeToNetworkX(file, pca_val=None):
     agg_mg = sc.get.aggregate(adata, by = "bubbles", func = "mean")
 
     centroids = agg_hvgs.layers["mean"]
+
+    sc.tl.rank_genes_groups(
+        adata,
+        groupby="bubbles",
+        method="wilcoxon",
+        n_genes = 30)
     # add hvg data per cluster to the nodes
     # also add the marker gene data per node
     for node, d in G.nodes(data=True):
@@ -194,7 +196,6 @@ def scBubbletreeToNetworkX(file, pca_val=None):
         cluster = str(d.get("label"))
         if cluster in agg_hvgs.obs_names:
             d["hvg_mean_expr"]= agg_hvgs[cluster].layers["mean"].ravel()
-        if cluster in adata.obs["bubbles"].cat.categories:
             # calculate out marker gene information
             mg_df = sc.get.rank_genes_groups_df(adata, group = cluster)
             #filter out those with high p-values and no changes
@@ -205,12 +206,12 @@ def scBubbletreeToNetworkX(file, pca_val=None):
             mg_df["symbol"] = mg_df["names"].map(adata.var["gene_symbol"])
             # add below
             node = cluster
-            G.nodes[cluster]["marker_genes"] = mg_df["symbol"].to_list()
-            G.nodes[cluster]["marker_logfc"] = mg_df["logfoldchanges"].tolist()
-            G.nodes[cluster]["marker_scores"]= mg_df["scores"].tolist()
-            G.nodes[cluster]["marker_padj"]= mg_df["pvals_adj"].tolist()
+            d["marker_genes"] = mg_df["symbol"].to_list()
+            d["marker_logfc"] = mg_df["logfoldchanges"].tolist()
+            d["marker_scores"]= mg_df["scores"].tolist()
+            d["marker_padj"]= mg_df["pvals_adj"].tolist()
             # Also get the aggregation stuff just in case (idk)
-            G.nodes[cluster]["marker_expr"] = agg_mg[cluster][:,mg_df["names"]].layers["mean"].ravel().tolist()
+            d["marker_expr"] = agg_mg[cluster][:,mg_df["names"]].layers["mean"].ravel().tolist()
 
     #save graph object as a pickle
     with open(f"./output/networkx/{file_obj.stem}_nx.pkl", "wb") as f:
