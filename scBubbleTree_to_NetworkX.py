@@ -99,7 +99,7 @@ def scBubbletreeToNetworkX(file, pca_val=None):
     # making sure it's a file object. May need to revamp
     # allows for programattic names
     adata = ad.read_h5ad(file_obj)
-    # Should I do backend loading if it's rather large? probably
+
 
     if pca_val is None:
         # programatically determine the optimal pca value if it's less than 50
@@ -114,10 +114,7 @@ def scBubbletreeToNetworkX(file, pca_val=None):
     scbt = importr('scBubbletree')
     base = importr('base')
 
-    # check that samples and matrix match
 
-    print(f"The shape of the cells input: {samples.shape}")
-    print(f"The shape of the pca_matrix:{pca_matrix.shape}")
 
 
     ### import over into R
