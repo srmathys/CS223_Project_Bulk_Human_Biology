@@ -6,11 +6,12 @@ import networkx as nx
 from pathlib import Path
 import pickle
 
-def create_tree(G, csv_path):
+def create_tree(G, edge_path):
     # Read IDs and labels as text so they are not turned into floats
-    edges = pd.read_csv(csv_path, dtype={"parent": int, "child": int,
+    edges = pd.read_csv(edge_path, dtype={"parent": int, "child": int,
                                       "label": str, "length":float, "is_tip": bool})
-    #Creates the nodes using the edges csv file exported previously
+
+    # Creates the nodes using the edges csv file exported previously
     # Uses itertuples to be a little more memory efficient and keep data types.
     # First adds all the nodes and then adds the weights and directions (always parent to child)
     for row in edges.itertuples(index=False):
@@ -64,10 +65,18 @@ def scbt_to_nx(file):
 
     # as part of the metadata, add hgvs list
     print("Adding ENSEMBL IDs and Gene Symbols to Graph")
-    hvgs_genes = adata.var.loc[adata.var['highly_variable'], 'gene_symbols'].astype(str).tolist()
-    hvgs_ensembl = adata.var_names[np.abs(adata.varm["PCs"]).sum(axis=1) > 0]
-    G.graph["hvgs_names"] = hvgs_genes
-    G.graph["hvgs_ensembl"] = hvgs_ensembl
+    try:
+        hvgs_genes = adata.var.loc[adata.var['highly_variable'], 'gene_symbols'].astype(str).tolist()
+        G.graph["hvgs_names"] = hvgs_genes
+        print("added hvgs names")
+    except:
+        print("Gene symbols not added")
+    try:
+        hvgs_ensembl = adata.var_names[np.abs(adata.varm["PCs"]).sum(axis=1) > 0]
+        G.graph["hvgs_ensembl"] = hvgs_ensembl
+        print("added hvgs ensembl ids")
+    except:
+        print("Gene Ids not added")
 
     # add edges to the graph object
     # edges_csv = f"./output/scbt_data/{file_obj.stem}_scbt_edges.csv"
@@ -94,31 +103,49 @@ def scbt_to_nx(file):
         n_genes=30)
     # add hvg data per cluster to the nodes
     # also add the marker gene data per node
-    print("Saving Bubble and Marker Genes Data to File")
-    adata.write_h5ad(file)
+    #print("Saving Bubble and Marker Genes Data to File")
+    #adata.write_h5ad(file)
     print("Adding Metadata to Tips")
+    counts = pd.read_csv(f"./output/scbt_data/{file_obj.stem}_scbt_sum.csv", dtype={"label": str})
+    counts = counts.set_index("label")
+
     for node, d in G.nodes(data=True):
         if not d.get("is_tip"):
             continue
         cluster = str(d.get("label"))
         if cluster in agg_hvgs.obs_names:
+
             d["hvg_mean_expr"] = agg_hvgs[cluster].layers["mean"].ravel()
             # calculate out marker gene information
             mg_df = sc.get.rank_genes_groups_df(adata, group=cluster)
             # filter out those with high p-values and no changes
             mg_df = mg_df[(mg_df.pvals_adj < 0.05) & (mg_df.logfoldchanges > 0)]
             # keep top 20
-            mg_df = mg_df.sort_values("scores", ascending=False).head(20)
-            # map names
-            mg_df["symbol"] = mg_df["names"].map(adata.var["gene_symbols"])
-            # add below
-            node = cluster
-            d["marker_genes"] = mg_df["symbol"].to_list()
-            d["marker_logfc"] = mg_df["logfoldchanges"].tolist()
-            d["marker_scores"] = mg_df["scores"].tolist()
-            d["marker_padj"] = mg_df["pvals_adj"].tolist()
-            # Also get the aggregation stuff just in case
-            d["marker_expr"] = agg_mg[cluster][:, mg_df["names"]].layers["mean"].ravel().tolist()
+            mg_df = mg_df.sort_values("scores", ascending=False).head(20).copy()
+            # add columns: gene symbols
+            try:
+                mg_df["symbol"] = mg_df["names"].map(adata.var["gene_symbols"])
+            except:
+                print("Cannot map gene symbols")
+            # adding aggregated expression in this cluster versus all cells
+            mg_expr = agg_mg[cluster][:, mg_df["names"]].layers["mean"].ravel().tolist()
+            mg_df["mean_expr"] = mg_expr
+
+            #cleaning up in order before attaching
+            try:
+                mg_df = (mg_df[["symbol","names","mean_expr","logfoldchanges","scores","pvals_adj"]]
+                        .rename(columns={"symbol":"gene_name", "names":"gene_id"})
+                        .reset_index(drop=True))
+            except:
+                mg_df = (mg_df[["names", "mean_expr", "logfoldchanges", "scores", "pvals_adj"]]
+                         .rename(columns={"names": "gene_id"})
+                         .reset_index(drop=True))
+            d["marker_genes"]= mg_df
+        if cluster in counts.index:
+            d["cells"] = int(counts.loc[cluster]["Cells"])
+            d["p"] = float(counts.loc[cluster]["p"])
+            #Adding the final fraction information for each one.
+
 
     print("Pickling Graph")
     # save graph object as a pickle
@@ -126,4 +153,8 @@ def scbt_to_nx(file):
         pickle.dump(G, f, protocol=pickle.HIGHEST_PROTOCOL)
     # most recent type of pickle
 
-scbt_to_nx("./output/processed_data/human_bone_marrow_hematopoieticd_processed.h5ad")
+
+
+FILE_DIR = Path("./output/processed_data")
+for file in FILE_DIR.iterdir():
+    scbt_to_nx(file)
