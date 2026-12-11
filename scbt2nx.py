@@ -4,6 +4,7 @@ import anndata as ad
 import scanpy as sc
 import networkx as nx
 from pathlib import Path
+import mygene
 import pickle
 
 def create_tree(G, edge_path):
@@ -46,6 +47,25 @@ def map_bubbles(adata, csv_path):
     # refiltering the dataset
     adata = adata[adata.obs["bubbles"].notna()].copy()
 
+#takes a list of ensembl ids and returns symbols
+# if id does not exist, keep ensembl id
+def id_to_symbol(list):
+    mgene = mygene.MyGeneInfo()
+    result = mgene.querymany(
+        list,
+        scopes=["entrezgene", "ensembl.gene"],
+        fields="symbol",
+        species="human",
+        size=1
+    )
+    best = {}
+    for item in result:
+        q = str(item["query"])
+        if q not in best:
+            best[q] = item.get("symbol")
+
+    return [best.get(str(i)) or i for i in list]
+
 
 def scbt_to_nx(file):
     # From the processed output file that is a .h5ad pull the requisite values
@@ -65,18 +85,17 @@ def scbt_to_nx(file):
 
     # as part of the metadata, add hgvs list
     print("Adding ENSEMBL IDs and Gene Symbols to Graph")
+    ## Changing this up in order to transform gene symbols
+    hvgs_ensembl = adata.var_names[np.abs(adata.varm["PCs"]).sum(axis=1) > 0]
+    G.graph["hvgs_ensembl"] = hvgs_ensembl
+    print("added hvgs ensembl ids")
+
     try:
-        hvgs_genes = adata.var.loc[adata.var['highly_variable'], 'gene_symbols'].astype(str).tolist()
-        G.graph["hvgs_names"] = hvgs_genes
-        print("added hvgs names")
+        hvgs_symbol = id_to_symbol(hvgs_ensembl)
+        G.graph["hvgs_symbol"] = hvgs_symbol
+        print("added hvgs symbols")
     except:
-        print("Gene symbols not added")
-    try:
-        hvgs_ensembl = adata.var_names[np.abs(adata.varm["PCs"]).sum(axis=1) > 0]
-        G.graph["hvgs_ensembl"] = hvgs_ensembl
-        print("added hvgs ensembl ids")
-    except:
-        print("Gene Ids not added")
+        print("unable to add gene_symbols")
 
     # add edges to the graph object
     # edges_csv = f"./output/scbt_data/{file_obj.stem}_scbt_edges.csv"
@@ -95,6 +114,7 @@ def scbt_to_nx(file):
     agg_mg = sc.get.aggregate(adata, by="bubbles", func="mean")
 
     centroids = agg_hvgs.layers["mean"]
+    agg_hvgs.to_df(layer="mean").to_csv(f"./output/{file_obj.stem}_centroids.csv", index=False)
     print("Obtaining Marker Genes per Cluster")
     sc.tl.rank_genes_groups(
         adata,
