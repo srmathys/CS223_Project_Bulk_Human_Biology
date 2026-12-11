@@ -54,7 +54,10 @@ def get_cell_count(value):
 def export_graph_attributes(graph, output_prefix):
     """Export terminal-bubble attributes and graph edges."""
 
-    hvg_names = list(graph.graph.get("hvgs_ensembl", []))
+    hvg_names = list(
+        graph.graph.get("hvgs_names")
+        or graph.graph.get("hvgs_ensembl", [])
+    )
     node_rows = []
     centroid_rows = []
     marker_rows = []

@@ -43,7 +43,10 @@ def export_bubble_attributes(graph, output_prefix):
     output_prefix = Path(output_prefix)
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
 
-    hvg_names = list(graph.graph.get("hvgs_ensembl", []))
+    hvg_names = list(
+        graph.graph.get("hvgs_names")
+        or graph.graph.get("hvgs_ensembl", [])
+    )
 
     bubble_rows = []
     centroid_rows = []
