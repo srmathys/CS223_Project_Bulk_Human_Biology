@@ -370,12 +370,7 @@ def compute_node_drug_sensitivity(
 
   return sensitivity_scores
 
-# CH - import functions from previous script
-from OLD_download_drug_info import (
-    fetch_chembl_data,
-    fetch_gdsc_ic50,
-    fetch_lincs_signatures,
-)
+
 # ==========================================
 # CH - Compute LINCS scores
 # ==========================================
