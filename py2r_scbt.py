@@ -68,7 +68,7 @@ def scbt(file, pca_val=None):
     with localconverter(default_converter + numpy2ri.converter + pandas2ri.converter):
         ro.globalenv['pca_matrix'] = pca_matrix
         ro.globalenv['samples'] = ro.StrVector(samples)
-        ro.globalenv['file_name']= ro.StrVector([file_obj.stem]) #to get the names labled
+        ro.globalenv['file_name']= ro.StrVector([file_obj.stem]) #to get the names labeled
         ro.globalenv["out_dir"]= ro.StrVector(['./output/scbt_data']) #specify
 
     # Following script below
