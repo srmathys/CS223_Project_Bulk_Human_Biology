@@ -434,7 +434,7 @@ if __name__ == "__main__":
 
 
 #Having it loop through, they all have the same paths
-# add function from before.
+# add function from before. - SRM
     GRAPH_DIR =Path("./output/networkx")
     FILE_DIR = Path("./output/processed_data")
     for file in FILE_DIR.iterdir():
@@ -442,7 +442,7 @@ if __name__ == "__main__":
         with open(f"{GRAPH_DIR}/{file.stem}_nx.pkl", "rb") as f:
             G = pickle.load(f)
 
-    # Create centroids from graph
+    # Create centroids from graph -SRM
         print("Getting Centroid Data")
         sc_profiles = centroids(G)
 
@@ -455,19 +455,19 @@ if __name__ == "__main__":
             "./bulk_expression/gdsc_standardized_genes_x_cell_lines.csv",
             index_col=0)
 
-  # Make all gene names capitalized
+  # Make all gene names capitalized - CH
         sc_profiles.index = sc_profiles.index.str.strip().str.upper()
         bulk_profiles.index = bulk_profiles.index.str.strip().str.upper()
         bulk_profiles.columns = (
         bulk_profiles.columns.str.strip().str.upper().str.replace(r"[^A-Z0-9]", "", regex=True))
 
-  # 3. Convert helper outputs to matrices
+  # 3. Convert helper outputs to matrices -CH
         print("Creating healper outputs")
         gdsc_sens_matrix = prepare_gdsc_matrix(df_gdsc)
         lincs_sig_matrix = prepare_lincs_matrix(df_lincs)
         chembl_fallback = prepare_chembl_potency(df_chembl_ic50)
 
-  # 4. Score nodes using GDSC cell-line correlation
+  # 4. Score nodes using GDSC cell-line correlation -CH
         print("Starting scoring")
         gdsc_node_scores = compute_node_drug_sensitivity(
             sc_node_expr=sc_profiles,
@@ -476,17 +476,17 @@ if __name__ == "__main__":
             min_corr_threshold=0.1,
             temperature=0.05)
 
-  # If the drug is not in GDSC, fill in with ChEMBL ln(IC50)
+  # If the drug is not in GDSC, fill in with ChEMBL ln(IC50) -CH
         missing_drugs = chembl_fallback.index.difference(gdsc_node_scores.index)
         for drug in missing_drugs:
             gdsc_node_scores.loc[drug] = chembl_fallback.loc[drug]
 
-  # 5. Score nodes using LINCS L1000 transcriptional reversal
+  # 5. Score nodes using LINCS L1000 transcriptional reversal -CH
         lincs_node_scores = compute_lincs_reversal_scores(
             sc_node_expr=sc_profiles, lincs_sig_matrix=lincs_sig_matrix
         )
 
-  # 6. Combine GDSC sensitivity and LINCS reversal into one node-drug table
+  # 6. Combine GDSC sensitivity and LINCS reversal into one node-drug table -CH
         combined_summary = pd.DataFrame({
             "GDSC_Pred_LN_IC50": gdsc_node_scores.stack(),
             "LINCS_Reversal_Corr": lincs_node_scores.stack()})
