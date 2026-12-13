@@ -1,13 +1,15 @@
 # coding: utf-8
+
+
+
+
 # Adding the information required to do the predictive modeling
 import pandas as pd
-import numpy as np
 import networkx as nx
 from pathlib import Path
 import pickle
 from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 from scipy.stats import spearmanr
-import rdkit
 from sklearn.metrics import r2_score
 from sklearn.ensemble import RandomForestRegressor
 from datetime import datetime
@@ -36,7 +38,7 @@ def centroids(G: nx.Graph, T = False):
 
 # This prepares the testing dataframe
 # Prior to testing
-def modeling_data(FILE_DIR, RDKIT_PATH):
+def modeling_data(FILE_DIR, RDKIT_PATH, timestamp):
     # Path_list is a list of path objects
     # The drug is which information
     # First need to make the main columns for the dataframe to use
@@ -70,6 +72,8 @@ def modeling_data(FILE_DIR, RDKIT_PATH):
                   left_on = "Drug", right_on="drug_name", how = "inner")
          .drop(columns = ["drug_name", "chembl_id", "Drug", "node_id"]))
     full_df.rename(columns = {"GDSC_Pred_LN_IC50":"LN_IC50"}, inplace = True)
+    #Saving in case you want to review later
+    full_df.to_csv(f"./output/models/{timestamp}.csv", index = False)
     # training set without answers
     X = full_df.drop(columns=["LN_IC50","LINCS_Reversal_Corr"]).copy()
     # answer set
@@ -95,32 +99,35 @@ def model_test(X, y, params):
         print( name,"R2:", round(r2_score(y.iloc[:,i], pred[:,i]), 3),
           "Spearman:", round(spearmanr(y.iloc[:,i], pred[:,i])[0], 3))
 
-model_params = {"n_estimators": 1000,
-                "max_features": 0.1,  # the sklearn default (all features) is too greedy for 5444 columns
-                "min_samples_leaf": 5,
-                "n_jobs": 4,
-                "random_state": 42}
 
+
+# Fitting function that actually creates the model
 def model_fit(X, y, params):
     rf = RandomForestRegressor(**params)
     X_train, _,y_train, _ = train_test_split(X, y, test_size=0.2, random_state=42)
     rf.fit(X_train, y_train)
-
     return rf
+
+# Helper function which saves the model for later use
 def model_save(model):
-    # Save for future use using Pickle
+    # Save for future use using Pickle Find with timestamp
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     with open(f"./output/models/{timestamp}_rfmodel.pkl", "wb") as f:
         pickle.dump(model, f, protocol = pickle.HIGHEST_PROTOCOL)
 
 
-FILE_DIR = Path("./output/processed_data")
-X,y = modeling_data(FILE_DIR, "./drug_output_check/RDKit_descriptors.csv")
-#model_test(X, y, model_params)
+def modeling(fit=True, test=False):
+    FILE_DIR = Path("./output/processed_data")
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M")
+    X,y = modeling_data(FILE_DIR, "./drug_output_check/RDKit_descriptors.csv", timestamp)
+    model_params = {"n_estimators": 1000,
+                    "max_features": 0.1,  # the sklearn default (all features) is too greedy for 5444 columns
+                    "min_samples_leaf": 5,
+                    "n_jobs": 4,
+                    "random_state": 42}
+    if test:
+        model_test(X, y, model_params)
+    if fit:
+        model = model_fit(X, y, model_params)
+        model_save(model)
 
-timestamp = datetime.now().strftime("%Y%m%d-%H%M")
-model = model_fit(X, y, model_params)
-# Note: This works ok for LN_IC50 and poorly with LINCS_Reversal.
-# Overfitted in one respect, too much noise for another
-# It is a start
-
-# saving model for future use

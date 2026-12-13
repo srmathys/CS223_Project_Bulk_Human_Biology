@@ -12,11 +12,6 @@ import os
 from pathlib import Path
 import sys
 
-# ---------------------------------------------------------------------
-# Obtaining
-# ---------------------------------------------------------------------
-
-
 
 # ---------------------------------------------------------------------
 # Pipeline-stage functions
@@ -78,7 +73,9 @@ def run_graph_stage(files):
             print(f"NetworkX graph creation failed for {file.stem}")
     return
 
-def run_model_creation():
+def run_model_creation(create_model=True, test = False ):
+    from pred_modeling import modeling
+    modeling(create_model, test)
     return
 
 def run_treatment_model():
@@ -218,6 +215,7 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
     if create_model:
         print("\n=== Creating Model from Pipeline Stage ===")
+        run_model_creation(create_model)
 
 
 
