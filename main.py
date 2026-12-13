@@ -10,7 +10,11 @@
 import argparse
 import os
 from pathlib import Path
-import py2r_scbt
+import sys
+
+# ---------------------------------------------------------------------
+# Obtaining
+# ---------------------------------------------------------------------
 
 
 
@@ -58,10 +62,20 @@ def run_marker_stage():
 
     return run_marker_pipeline()
 
-def run_graph_stage():
+def run_graph_stage(files):
     # Runs the scbubbletree creation and gene creations
-    from py2r_scbt import (scbt,)
+    from py2r_scbt import scbt
+    from scbt2nx import scbt_to_nx
     # takes entries in bubbletree files
+    for file in files:
+        try:
+            scbt(file)
+        except:
+            print(f"scBubbleTree creation failed for {file.stem}")
+        try:
+            scbt_to_nx(file)
+        except:
+            print(f"NetworkX graph creation failed for {file.stem}")
     return
 
 def run_model_creation():
@@ -89,12 +103,13 @@ def parse_arguments():
             "pca",
             "graph",
             "all",
-            "modeling"
+            "drug_response"
         ],
         default="all",
         help=(
             "Pipeline stage to run. "
             "Default: all."
+            "drug_response shifts to visualization mode"
         ),
     )
 
@@ -132,7 +147,8 @@ def parse_arguments():
 # Main pipeline function
 # ---------------------------------------------------------------------
 
-def run_pipeline(stage, skip_existing=False, create_model=True, drug_name_conc=None):
+def run_pipeline(stage, skip_existing=False, create_model=True,
+                 drug_info = None, treated_tree=None):
     """
     Run the selected pipeline stage.
 
@@ -143,6 +159,10 @@ def run_pipeline(stage, skip_existing=False, create_model=True, drug_name_conc=N
     The order matters because the PCA and marker stages use outputs
     created by earlier stages.
     """
+    # Using the default Data Folder (for SRM code blocks)
+    DATA_FOLDER = Path("./data")
+    # Creating a list of Path files
+    FILES = sorted(DATA_FOLDER.glob("*.h5ad"))
 
     results = {}
 
@@ -165,15 +185,28 @@ def run_pipeline(stage, skip_existing=False, create_model=True, drug_name_conc=N
     if stage in {"graph", "all"}:
         #Modified by SRM
         print("\n=== Starting Bubble Tree Clusters and Graphing ===")
-        scbt_data = Path("./output/scbt_data")
-        scbt_data.mkdir(
+        # Ensuring that the Directories I need exist
+        print("\n=== Confirming Directories ===")
+        SCBT_PATH = Path("./output/scbt_data")
+        SCBT_PATH.mkdir(
             parents=True,
             exist_ok=True,
         )
-        results["networxk"] = run_graph_stage()
-
-
+        NX_PATH = Path("./output/networkx")
+        NX_PATH.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        run_graph_stage(FILES)
         print("=== Graphing stage complete ===")
+
+    if stage in {"modeling"}:
+        print("\n=== Switching to treatment information Modeling Stage ===")
+        if not drug_info:
+            sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
+
+
+
     #if stage in {"modeling"}:
 
 
@@ -194,5 +227,7 @@ if __name__ == "__main__":
         stage=arguments.stage,
         skip_existing=arguments.skip_existing,
         create_model=arguments.create_model,
+        drug_info=arguments.drug_info,
+        treated_tree=arguments.treated_tree
 
     )
