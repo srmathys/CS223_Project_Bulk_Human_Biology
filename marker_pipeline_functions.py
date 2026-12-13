@@ -4,7 +4,7 @@
 # Script: Function-based preliminary marker-gene analysis
 #
 # Purpose:
-# Calculate preliminary marker genes from bubble-ready AnnData files.
+# Calculate preliminary marker genes from processed AnnData files.
 # Marker genes are calculated using existing cell_type labels while
 # keeping the large expression matrices sparse and memory-conscious.
 
@@ -175,7 +175,7 @@ def calculate_markers(input_file, output_dir):
     Parameters
     ----------
     input_file : pathlib.Path
-        Bubble-ready AnnData input file.
+        Processed AnnData input file.
     output_dir : pathlib.Path
         Directory where the marker CSV will be saved.
 
@@ -428,13 +428,9 @@ def run_marker_pipeline(
     # Use the project directory when no directory is supplied.
     project_dir = Path(__file__).resolve().parent
 
-    # Default input directory contains the bubble-ready files.
+    # Default input directory contains processed AnnData files.
     if input_dir is None:
-        input_dir = (
-            project_dir
-            / "output"
-            / "bubble_ready"
-        )
+        input_dir = project_dir / "output"
     else:
         input_dir = Path(input_dir)
 
@@ -450,16 +446,16 @@ def run_marker_pipeline(
         exist_ok=True,
     )
 
-    # Find all standardized bubble-ready AnnData files.
+    # Find all processed AnnData files.
     input_files = sorted(
         input_dir.glob(
-            "*_bubble_ready.h5ad"
+            "*_processed.h5ad"
         )
     )
 
     if not input_files:
         raise RuntimeError(
-            "No bubble-ready .h5ad files were found."
+            "No processed .h5ad files were found."
         )
 
     output_files = []

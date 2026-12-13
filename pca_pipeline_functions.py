@@ -10,9 +10,8 @@
 # - Selecting the top 2,000 highly variable genes
 # - Recalculating 50-component PCA
 # - Saving PCA variance information
-#
-# The original processed AnnData files are not overwritten.
-
+# The processed AnnData files are updated in place with standardized
+# HVG and PCA information.
 
 # ---------------------------------------------------------------------
 # Imports
@@ -120,7 +119,7 @@ def remove_old_embeddings(adata):
     """
     Remove old PCA and embeddings that may depend on old PCA values.
 
-    The new bubble-tree files will contain freshly calculated PCA values.
+    The processed files will contain freshly calculated PCA values.
     """
 
     # Remove the previous PCA coordinate matrix.
@@ -172,9 +171,9 @@ def prepare_one_dataset(
     Parameters
     ----------
     input_file : pathlib.Path
-        Original processed AnnData file.
+        Processed AnnData file to update.
     output_dir : pathlib.Path
-        Directory for the bubble-ready AnnData file.
+        Directory containing the processed AnnData files.
     n_pcs : int
         Number of PCA components.
     n_top_genes : int
@@ -183,7 +182,7 @@ def prepare_one_dataset(
     Returns
     -------
     pathlib.Path
-        Path to the newly created bubble-ready file.
+        Path to the updated processed file.
     """
 
     input_file = Path(input_file)
@@ -193,11 +192,8 @@ def prepare_one_dataset(
         parents=True,
         exist_ok=True,
     )
-
-    output_file = (
-        output_dir
-        / f"{input_file.stem}_bubble_ready.h5ad"
-    )
+    # Overwrite the processed file with the standardized PCA version.
+    output_file = output_dir / input_file.name
 
     print(f"\nReading: {input_file.name}")
 
@@ -265,7 +261,7 @@ def prepare_one_dataset(
     # Allow newer pandas nullable-string columns to be written.
     ad.settings.allow_write_nullable_strings = True
 
-    # Save the bubble-ready AnnData file with compression.
+    # Save the updated processed AnnData file with compression.
     adata.write_h5ad(
         output_file,
         compression="gzip",
@@ -306,13 +302,9 @@ def run_pca_pipeline(
     else:
         input_dir = Path(input_dir)
 
-    # Default output directory contains bubble-ready files.
+    # Save the standardized files directly in output.
     if output_dir is None:
-        output_dir = (
-            project_dir
-            / "output"
-            / "bubble_ready"
-        )
+        output_dir = project_dir / "output"
     else:
         output_dir = Path(output_dir)
 
@@ -348,7 +340,7 @@ def run_pca_pipeline(
         output_files.append(output_file)
 
     print(
-        "\nBubble-tree PCA preparation complete."
+        "\nProcessed PCA preparation complete."
     )
 
     return output_files
