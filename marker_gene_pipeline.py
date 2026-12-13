@@ -7,7 +7,7 @@ from scipy import sparse
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
-OUTPUT_DIR = PROJECT_DIR / "output"
+OUTPUT_DIR = PROJECT_DIR / "output" / "bubble_ready"
 
 TOP_MARKERS = 25
 MIN_CELLS_PER_GROUP = 50
@@ -165,7 +165,7 @@ def calculate_markers(input_file):
 
 
 def main():
-    input_files = sorted(OUTPUT_DIR.glob("*_processed.h5ad"))
+    input_files = sorted(OUTPUT_DIR.glob("*_bubble_ready.h5ad"))
 
     if not input_files:
         raise RuntimeError(
