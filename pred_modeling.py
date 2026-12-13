@@ -19,6 +19,9 @@ from datetime import datetime
 
 # Take a model and the dataframe to fit and ensure they are aligned
 # prior to running the model
+def rdkit_summary(drugs):
+
+
 def model_align(model, df):
     df_aligned = df.reindex(columns=model.feature_names_in_,
                             fill_value=0)

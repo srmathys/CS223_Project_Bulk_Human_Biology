@@ -73,12 +73,13 @@ def run_graph_stage(files):
             print(f"NetworkX graph creation failed for {file.stem}")
     return
 
-def run_model_creation(create_model=True, test = False ):
+def run_model_creation(create_model=True, drugs, test = False ):
     from pred_modeling import modeling
-    modeling(create_model, test)
+    modeling(create_model, drugs, test)
     return
 
 def run_treatment_model():
+    from pred_modeling import
     return
 
 # ---------------------------------------------------------------------
@@ -154,7 +155,7 @@ def parse_arguments():
 # ---------------------------------------------------------------------
 
 def run_pipeline(stage, skip_existing=False, create_model=True,
-                 model_drugs = None, drug_info = None, treated_tree=None):
+                 model_drugs = None, drug_info = False, treated_tree = False):
     """
     Run the selected pipeline stage.
 
@@ -215,7 +216,9 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
     if create_model:
         print("\n=== Creating Model from Pipeline Stage ===")
-        run_model_creation(create_model)
+        run_model_creation(create_model, model_drugs)
+
+    if treated_tree
 
 
 
@@ -228,6 +231,15 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
 if __name__ == "__main__":
     arguments = parse_arguments()
+    if arguments.treated_tree:
+        treated_tree=arguments.treated_tree
+    else:
+        treated_tree= False
+
+    if arguments.drug_info:
+        drug_info = arguments.drug_info
+    else:
+        drug_info = False
 
     FILES = []
 
@@ -237,7 +249,7 @@ if __name__ == "__main__":
         skip_existing=arguments.skip_existing,
         create_model=arguments.create_model,
         model_drugs = arguments.model_drugs,
-        drug_info=arguments.drug_info,
-        treated_tree=arguments.treated_tree
+        drug_info=drug_info,
+        treated_tree=treated_tree
 
     )
