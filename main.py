@@ -9,6 +9,9 @@
 
 import argparse
 import os
+from pathlib import Path
+import py2r_scbt
+
 
 
 # ---------------------------------------------------------------------
@@ -55,6 +58,14 @@ def run_marker_stage():
 
     return run_marker_pipeline()
 
+def run_graph_stage():
+    # Runs the scbubbletree creation and gene creations
+    from py2r_scbt import (scbt,)
+    # takes entries in bubbletree files
+    return
+
+def run_model_creation():
+    return
 
 # ---------------------------------------------------------------------
 # Command-line interface
@@ -76,8 +87,9 @@ def parse_arguments():
         choices=[
             "qc",
             "pca",
-            "markers",
+            "graph",
             "all",
+            "modeling"
         ],
         default="all",
         help=(
@@ -94,6 +106,25 @@ def parse_arguments():
         ),
     )
 
+    parser.add_argument(
+        "--create_model",
+        choices=[True, False],
+        default = True,
+        help=("Whether to create model from pipeline"))
+
+    parser.add_argument(
+        "--drug_info",
+        nargs = 2,
+        required = False,
+        help=("Drug information"))
+
+    parser.add_argument(
+        "--treated_tree",
+        type = str,
+        required = False,
+        help = ("The name of the file (without extension) to use for the treated tree.")
+    )
+
     return parser.parse_args()
 
 
@@ -101,13 +132,13 @@ def parse_arguments():
 # Main pipeline function
 # ---------------------------------------------------------------------
 
-def run_pipeline(stage, skip_existing=False):
+def run_pipeline(stage, skip_existing=False, create_model=True, drug_name_conc=None):
     """
     Run the selected pipeline stage.
 
     Stages are ordered as:
 
-    QC -> PCA/HVG -> markers
+    QC -> PCA/HVG -> graph
 
     The order matters because the PCA and marker stages use outputs
     created by earlier stages.
@@ -131,12 +162,20 @@ def run_pipeline(stage, skip_existing=False):
 
         print("=== PCA/HVG stage complete ===")
 
-    if stage in {"markers", "all"}:
-        print("\n=== Starting marker stage ===")
+    if stage in {"graph", "all"}:
+        #Modified by SRM
+        print("\n=== Starting Bubble Tree Clusters and Graphing ===")
+        scbt_data = Path("./output/scbt_data")
+        scbt_data.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        results["networxk"] = run_graph_stage()
 
-        results["markers"] = run_marker_stage()
 
-        print("=== Marker stage complete ===")
+        print("=== Graphing stage complete ===")
+    #if stage in {"modeling"}:
+
 
     return results
 
@@ -148,7 +187,12 @@ def run_pipeline(stage, skip_existing=False):
 if __name__ == "__main__":
     arguments = parse_arguments()
 
+    FILES = []
+
+
     run_pipeline(
         stage=arguments.stage,
         skip_existing=arguments.skip_existing,
+        create_model=arguments.create_model,
+
     )

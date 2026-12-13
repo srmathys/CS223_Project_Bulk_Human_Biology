@@ -360,5 +360,6 @@ def run_pca_pipeline(
 
 # This allows main.py to import run_pca_pipeline() without
 # automatically recalculating PCA.
+
 if __name__ == "__main__":
     run_pca_pipeline()
