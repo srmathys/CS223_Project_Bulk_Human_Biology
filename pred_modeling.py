@@ -1,9 +1,11 @@
 # coding: utf-8
 
-
-
-
+# Helper functions written by SRM
 # Adding the information required to do the predictive modeling
+#
+
+
+
 import pandas as pd
 import networkx as nx
 from pathlib import Path
@@ -22,6 +24,7 @@ def model_align(model, df):
                             fill_value=0)
     return df_aligned
 
+# Get the centroids as a dataframe for model to build
 def centroids(G: nx.Graph, T = False):
     cols = {}
     tips = [n for n in G if G.out_degree(n) == 0]
@@ -115,6 +118,17 @@ def model_save(model):
     with open(f"./output/models/{timestamp}_rfmodel.pkl", "wb") as f:
         pickle.dump(model, f, protocol = pickle.HIGHEST_PROTOCOL)
 
+def model_load(file):
+    with open(f'./output/models/{file.stem}_rfmodel.pkl', 'rb') as f:
+        rf = pickle.load(f)
+    return rf
+
+def model_predict(model, X):
+    # Aligns input prior to run
+    X_aligned = model_align(model, X)
+    prediction = model.predict(X_aligned)
+    # gives back prediction dataframe with size of rows x 2
+    return prediction
 
 def modeling(fit=True, test=False):
     FILE_DIR = Path("./output/processed_data")
