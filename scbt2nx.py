@@ -70,13 +70,19 @@ def id_to_symbol(list):
 def scbt_to_nx(file):
     # From the processed output file that is a .h5ad pull the requisite values
     # use this to find the scbt files as well
+
+
     if isinstance(file, Path):
         file_obj = file
     else:
         file_obj = Path(file)
+
+    OUT_DIR = Path("./data/processed")
+    OUT_FILE = OUT_DIR / f"{file_obj.stem}_processed.h5ad"
+
     # making sure it's a file object. May need to revamp
     # allows for programattic names
-    adata = ad.read_h5ad(file_obj)
+    adata = ad.read_h5ad(OUT_FILE)
 
 
     # load the exported edge list to make the initial networkx graph
@@ -175,6 +181,6 @@ def scbt_to_nx(file):
 
 
 
-FILE_DIR = Path("./output/processed_data")
-for file in FILE_DIR.iterdir():
-    scbt_to_nx(file)
+# FILE_DIR = Path("./output/processed_data")
+# for file in FILE_DIR.iterdir():
+#     scbt_to_nx(file)
