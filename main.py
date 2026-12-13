@@ -66,7 +66,7 @@ def run_graph_stage(files):
     # Runs the scbubbletree creation and gene creations
     from py2r_scbt import scbt
     from scbt2nx import scbt_to_nx
-    # takes entries in bubbletree files
+    # takes entries in file names. Can be single or list
     for file in files:
         try:
             scbt(file)
@@ -79,6 +79,9 @@ def run_graph_stage(files):
     return
 
 def run_model_creation():
+    return
+
+def run_treatment_model():
     return
 
 # ---------------------------------------------------------------------
@@ -128,6 +131,12 @@ def parse_arguments():
         help=("Whether to create model from pipeline"))
 
     parser.add_argument(
+        "--model_drugs",
+        nargs = "+",
+        default = ["Erlotinib", "Temozolomide", "Palbociclib"]
+    )
+
+    parser.add_argument(
         "--drug_info",
         nargs = 2,
         required = False,
@@ -148,7 +157,7 @@ def parse_arguments():
 # ---------------------------------------------------------------------
 
 def run_pipeline(stage, skip_existing=False, create_model=True,
-                 drug_info = None, treated_tree=None):
+                 model_drugs = None, drug_info = None, treated_tree=None):
     """
     Run the selected pipeline stage.
 
@@ -161,7 +170,7 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
     """
     # Using the default Data Folder (for SRM code blocks)
     DATA_FOLDER = Path("./data")
-    # Creating a list of Path files
+    # Creating a list of Path files to feed or loop through
     FILES = sorted(DATA_FOLDER.glob("*.h5ad"))
 
     results = {}
@@ -207,7 +216,9 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
 
 
-    #if stage in {"modeling"}:
+    if create_model:
+        print("\n=== Creating Model from Pipeline Stage ===")
+
 
 
     return results
@@ -222,11 +233,12 @@ if __name__ == "__main__":
 
     FILES = []
 
-
+    #this should have all the options present here
     run_pipeline(
         stage=arguments.stage,
         skip_existing=arguments.skip_existing,
         create_model=arguments.create_model,
+        model_drugs = arguments.model_drugs,
         drug_info=arguments.drug_info,
         treated_tree=arguments.treated_tree
 
