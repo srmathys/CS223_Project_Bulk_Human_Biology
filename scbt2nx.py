@@ -77,12 +77,12 @@ def scbt_to_nx(file):
     else:
         file_obj = Path(file)
 
-    OUT_DIR = Path("./data/processed")
-    OUT_FILE = OUT_DIR / f"{file_obj.stem}_processed.h5ad"
+    INPUT_FILE = Path(f"./output/processed/{file_obj.stem}_processed.h5ad")
+
 
     # making sure it's a file object. May need to revamp
     # allows for programattic names
-    adata = ad.read_h5ad(OUT_FILE)
+    adata = ad.read_h5ad(INPUT_FILE)
 
 
     # load the exported edge list to make the initial networkx graph
@@ -104,13 +104,12 @@ def scbt_to_nx(file):
         print("unable to add gene_symbols")
 
     # add edges to the graph object
-    # edges_csv = f"./output/scbt_data/{file_obj.stem}_scbt_edges.csv"
     print("Adding Edges and Nodes)")
-    create_tree(G, f"./output/scbt_data/{file_obj.stem}_scbt_edges.csv")
+    create_tree(G, f"./output/scbt/{file_obj.stem}_scbt_edges.csv")
 
     print("Calculating per Cluster")
     # add the clusters back to adata object for calculations
-    map_bubbles(adata, f"./output/scbt_data/{file_obj.stem}_scbt_assign.csv")
+    map_bubbles(adata, f"./output/scbt/{file_obj.stem}_scbt_assign.csv")
 
     # Now that hvgs are calculated and bubbles/clusters in adata, can group
     # and calculate centroid
@@ -120,7 +119,8 @@ def scbt_to_nx(file):
     agg_mg = sc.get.aggregate(adata, by="bubbles", func="mean")
 
     centroids = agg_hvgs.layers["mean"]
-    agg_hvgs.to_df(layer="mean").to_csv(f"./output/{file_obj.stem}_centroids.csv", index=False)
+
+    #agg_hvgs.to_df(layer="mean").to_csv(f"./output/{file_obj.stem}_centroids.csv", index=False)
     print("Obtaining Marker Genes per Cluster")
     sc.tl.rank_genes_groups(
         adata,
@@ -132,7 +132,7 @@ def scbt_to_nx(file):
     #print("Saving Bubble and Marker Genes Data to File")
     #adata.write_h5ad(file)
     print("Adding Metadata to Tips")
-    counts = pd.read_csv(f"./output/scbt_data/{file_obj.stem}_scbt_sum.csv", dtype={"label": str})
+    counts = pd.read_csv(f"./output/scbt/{file_obj.stem}_scbt_sum.csv", dtype={"label": str})
     counts = counts.set_index("label")
 
     for node, d in G.nodes(data=True):

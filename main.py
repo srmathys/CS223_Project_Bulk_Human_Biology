@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import sys
 from datetime import datetime
+import traceback
 
 # ---------------------------------------------------------------------
 # Pipeline-stage functions
@@ -57,19 +58,24 @@ def run_marker_stage():
 
     return run_marker_pipeline()
 
-def run_graph_stage(files):
+def run_bubbletree_stage(files):
     # Runs the scbubbletree creation and gene creations
     from py2r_scbt import scbt
-    from scbt2nx import scbt_to_nx
     # takes entries in file names. Can be single or list
     for file in files:
         try:
             scbt(file)
-        except:
+        except Exception:
+            traceback.print_exc()
             print(f"scBubbleTree creation failed for {file.stem}")
+
+def run_graphing_stage(files):
+    from scbt2nx import scbt_to_nx
+    for file in files:
         try:
             scbt_to_nx(file)
-        except:
+        except Exception:
+            traceback.print_exc()
             print(f"NetworkX graph creation failed for {file.stem}")
     return
 
@@ -106,15 +112,17 @@ def parse_arguments():
         choices=[
             "qc",
             "pca",
+            "bubbletree",
             "graph",
             "all",
+            "model",
             "drug_response"
         ],
         default="all",
         help=(
             "Pipeline stage to run. "
-            "Default: all."
-            "drug_response shifts to visualization mode"
+            "Default: all (qc, pca, bubbletree and graph)."
+            "model allow for model creation, drug_response shifts to visualization mode"
         ),
     )
 
@@ -129,7 +137,7 @@ def parse_arguments():
     parser.add_argument(
         "--create_model",
         action="store_true",
-        help=("Whether to create model from pipeline"))
+        help=("Whether to create model from pipeline when all is selected"))
 
     parser.add_argument(
         "--model_drugs",
@@ -208,23 +216,28 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
         results["pca"] = run_pca_stage()
         print("=== PCA/HVG stage complete ===")
 
-    if stage in {"graph", "all"}:
+    if stage in {"bubbletree", "all"}:
         #Modified by SRM
-        print("\n=== Starting Bubble Tree Clusters and Graphing ===")
+        print("\n=== Starting Bubble Tree Clusters ===")
         # Ensuring that the Directories I need exist
         print("\n=== Confirming Directories ===")
         SCBT_PATH.mkdir(
             parents=True,
             exist_ok=True,
         )
+        run_bubbletree_stage(FILES)
+        print("\n=== scBubbleTree generation complete ===")
+
+    if stage in {"graph", "all"}:
+        print("\n=== Converting scBubbleTrees to Graphs ===")
         NX_PATH.mkdir(
             parents=True,
             exist_ok=True,
         )
-        run_graph_stage(FILES)
-        print("=== Graphing stage complete ===")
+        run_graphing_stage(FILES)
+        print("\n=== NetworkX graph generation complete ===")
 
-    if stage in {"modeling"}:
+    if stage in {"drug_response"}:
         print("\n=== Switching to treatment information Modeling Stage ===")
         if not drug_info:
             sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
@@ -234,7 +247,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
 
 
 
-    if create_model:
+    if create_model or stage in {"model"}:
         print("\n=== Creating Model from Pipeline Stage ===")
         for d in dirs:
             if not d.is_dir():
