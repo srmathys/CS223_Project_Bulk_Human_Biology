@@ -113,7 +113,7 @@ def drug_dosed_graph(
 
 with open("./output/predictions/human_bone_marrow_hematopoieticd_20261213-2155_nx.pkl", "rb") as f:
      G = pickle.load(f)
-
+# testing
 G = drug_dosed_graph("Erlotinib",10,G)
 
 bt_graph(G) # root
