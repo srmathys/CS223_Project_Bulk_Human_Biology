@@ -502,10 +502,10 @@ def scoring(FILES,timestamp, DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"])
         combined_summary.index.names = ["Drug", "Node"]
         print("Completed scoring")
 
-        # Return out the combined_summary and not save. Commenting out
-        #combined_summary.to_csv(f"./output/scoring/{file.stem}_scoring.csv")
-        #print("\nCombined Node-Level Drug Sensitivity & Signature Reversal:")
+        # Return out the combined_summary and save with time stamping.
+        combined_summary.to_csv(f"./output/models/scoring/{file.stem}_{timestamp}_scoring.csv")
+        print("\nCombined Node-Level Drug Sensitivity & Signature Reversal:")
         print(combined_summary.round(3))
-        return combined_summary
+
 
 #if __name__ == "__main__":

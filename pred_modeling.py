@@ -2,6 +2,7 @@
 
 # Helper functions written by SRM
 # Adding the information required to do the predictive modeling
+#
 
 # Imports for general use
 import pandas as pd
@@ -9,7 +10,7 @@ import networkx as nx
 from pathlib import Path
 import pickle
 import sys
-# imports for modeling
+# imports for predictive modeling
 from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 from scipy.stats import spearmanr
 from sklearn.metrics import r2_score
@@ -22,6 +23,9 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
 from matplotlib.patches import Patch
 
+
+# Helper Functions for Final Graphing and interactivity of Model Predictions
+
 # To get the fractional kill efficiency
 def kill_efficiency(conc, lnIC50):
     # conc in uM and lnIC50 is also in uM
@@ -33,9 +37,44 @@ def kill_efficiency(conc, lnIC50):
 
 
 
-# rewrite this a little bit. Or at least this is a good start
-# made entirely through claude prompting
-# Where G is graph object
+def drug_dosed_graph(
+        drug_name: str,
+        concentration_uM: float,
+        G: nx.Graph
+) -> nx.Graph:
+
+    # Convert concentration to natural log (ln)
+    if concentration_uM > 0:
+        ln_concentration_uM = float(np.log(concentration_uM))
+    else:
+        ln_concentration_uM = -np.inf
+
+    # Optional: Store active drug context on the graph metadata
+    G.graph["evaluated_drug"] = drug_name
+    G.graph["ln_concentration_uM"] = ln_concentration_uM
+
+    # Identify tip (leaf) nodes
+    tip_nodes = [n for n, d in G.out_degree() if d == 0]
+
+
+    # Compare ln(concentration) >= pred_IC50 at each tip node
+    for node in tip_nodes:
+        pred_val = G.nodes[node].get("pred_lnIC50")
+
+        if pred_val is not None:
+            # Functionally affected if dose >= predicted IC50 (at least 50% kill)
+            is_affected = bool(ln_concentration_uM >= pred_val)
+            G.nodes[node]["affected"] = is_affected
+            G.nodes[node]["kill_efficiency"]=kill_efficiency(concentration_uM, pred_val)
+
+        else:
+            # If tip node is missing IC50 value
+            G.nodes[node]["affected"] = False
+
+    return G
+
+# Matplotlib graphing mostly created through Claude prompting with variable
+# definition by SRM where G is being fed a networkx graph object
 def bt_graph(G):
      root = next(n for n in G if G.in_degree(n) == 0)
      tips = [n for n in G if G.out_degree(n) == 0]
@@ -91,51 +130,25 @@ def bt_graph(G):
      ax.axis("off")
      plt.show()
 
-def drug_dosed_graph(
-        drug_name: str,
-        concentration_uM: float,
-        G: nx.Graph
-) -> nx.Graph:
-
-    # Convert concentration to natural log (ln)
-    if concentration_uM > 0:
-        ln_concentration_uM = float(np.log(concentration_uM))
-    else:
-        ln_concentration_uM = -np.inf
-
-    # Optional: Store active drug context on the graph metadata
-    G.graph["evaluated_drug"] = drug_name
-    G.graph["ln_concentration_uM"] = ln_concentration_uM
-
-    # Identify tip (leaf) nodes
-    tip_nodes = [n for n, d in G.out_degree() if d == 0]
-
-
-    # Compare ln(concentration) >= pred_IC50 at each tip node
-    for node in tip_nodes:
-        pred_val = G.nodes[node].get("pred_lnIC50")
-
-        if pred_val is not None:
-            # Functionally affected if dose >= predicted IC50 (at least 50% kill)
-            is_affected = bool(ln_concentration_uM >= pred_val)
-            G.nodes[node]["affected"] = is_affected
-            G.nodes[node]["kill_efficiency"]=kill_efficiency(concentration_uM, pred_val)
-
-        else:
-            # If tip node is missing IC50 value
-            G.nodes[node]["affected"] = False
-
-    return G
-
 # Helper functions and main functions to deal with predictions
-# Stores as necessary
+
+# creates the centroids and tips dataframe to create X graph
+def centroids(G: nx.Graph, Transpose = False):
+    cols = {}
+    tips = [n for n in G if G.out_degree(n) == 0]
+    # prevents duplicates from causing issues if using ensembl ids
+    symbols = G.graph["hvgs_ensembl"]
+    for tip in tips:
+        cols[tip] = G.nodes[tip]["hvg_mean_expr"]
+
+    # exports out in the form of genes x nodes
+    df = pd.DataFrame(cols, index=symbols)
+    # exports out in the form of nodes x genes
+    if Transpose:
+        df = df.T
+    return df, tips
 
 
-
-
-
-def rdkit_summary(drugs):
-    return
 
 # Apply the values from prediction to the nodes on the graph
 # Save the graph in predictions
@@ -160,20 +173,7 @@ def model_align(model, df):
     return df_aligned
 
 # Get the centroids as a dataframe for model to build
-def centroids(G: nx.Graph, Transpose = False):
-    cols = {}
-    tips = [n for n in G if G.out_degree(n) == 0]
-    # prevents duplicates from causing issues if using ensembl ids
-    symbols = G.graph["hvgs_ensembl"]
-    for tip in tips:
-        cols[tip] = G.nodes[tip]["hvg_mean_expr"]
 
-    # exports out in the form of genes x nodes
-    df = pd.DataFrame(cols, index=symbols)
-    # exports out in the form of nodes x genes
-    if Transpose:
-        df = df.T
-    return df, tips
 
 def create_X(FILE, DRUG, RDKIT_PATH = None):
     if RDKIT_PATH is None:
@@ -213,7 +213,7 @@ def modeling_data(FILES, scores, timestamp):
         df.reset_index(names="node_id", inplace=True)
         print(scores.head())
         # if scores is needed from a csv file (turned off by default)
-        #scores = pd.read_csv(f"./output/scoring/{file.stem}_scoring.csv", header =0 )
+        scores = pd.read_csv( f"./output/models/scoring/{file.stem}_{timestamp}_scoring.csv", header = 0 )
         drugs = scores["Drug"].unique().tolist()
         temp_list = []
         for drug in drugs:

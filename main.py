@@ -69,30 +69,29 @@ def run_bubbletree_stage(files):
             traceback.print_exc()
             print(f"scBubbleTree creation failed for {file.stem}")
 
-def run_graphing_stage(files):
+def run_graphing_stage(FILES):
     from scbt2nx import scbt_to_nx
-    for file in files:
+    for File in FILES:
         try:
-            scbt_to_nx(file)
+            scbt_to_nx(File)
         except Exception:
             traceback.print_exc()
-            print(f"NetworkX graph creation failed for {file.stem}")
+            print(f"NetworkX graph creation failed for {File.stem}")
     return
 
-def run_drug_scoring(files, drugs, timestamp):
+def run_drug_scoring(FILES, drugs, timestamp):
     from GDSC_drug_sensitivity_score import scoring
     try:
-        scores = scoring(files, timestamp, drugs)
-        return scores
+        scoring(FILES, timestamp, drugs)
     except Exception:
         traceback.print_exc()
         print("Drug Scoring Failed")
         return None
 
-def run_model_creation(FILES, scores, timestamp, test = False):
+def run_model_creation(FILES, timestamp, test = False):
     from pred_modeling import create_model
     try:
-        create_model(FILES, scores, timestamp, fit = True, test= test)
+        create_model(FILES, timestamp, fit = True, test= test)
     except Exception:
         traceback.print_exc()
         print("Model Creation Failed")
@@ -199,6 +198,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
     NX_PATH = Path(__file__).parent/"output/networkx"
     DRUG_INFO_PATH = Path(__file__).parent/"output/models/drug_info"
     TRAINING_PATH = Path(__file__).parent/"output/models/training_matrix"
+    SCORING_PATH = Path(__file__).parent/"output/models/scoring"
     PREDICTIONS_PATH = Path(__file__).parent/"output/predictions"
     BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
 
