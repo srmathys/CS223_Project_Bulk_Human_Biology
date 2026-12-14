@@ -402,12 +402,13 @@ For all datasets:
 21. Never convert a large sparse matrix to dense format.
 22. Do not call adata.raw.to_adata().
 23. Do not calculate marker genes.
-24. Preserve existing embeddings and annotations when appropriate.
-25. Save the AnnData object to exactly:
+24. Ensure that running  type(adata.X) does not read out as None
+25. Preserve existing embeddings and annotations when appropriate.
+26. Save the AnnData object to exactly:
 
     {output_file}
 
-26. Verify that the output file exists and report its size.
+27. Verify that the output file exists and report its size.
 
 Save the AnnData file before providing a lengthy explanation.
 

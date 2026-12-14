@@ -62,12 +62,11 @@ def detect_and_prepare_expression(adata):
         raise RuntimeError(
             "The expression matrix contains no values."
         )
-
+    print(values.size)
     # Inspect at most one million values for efficient detection.
     sample = values[
-        : min(values.size, 1_000_000)
-    ]
-
+        : min(values.size, 1_000_000)]
+    print(sample)
     minimum = float(sample.min())
     maximum = float(sample.max())
 
@@ -198,7 +197,7 @@ def prepare_one_dataset(
     print(f"\nReading: {input_file.name}")
 
     # Load one dataset at a time.
-    adata = sc.read_h5ad(input_file)
+    adata = ad.read_h5ad(input_file)
 
     print("Original shape:", adata.shape)
 

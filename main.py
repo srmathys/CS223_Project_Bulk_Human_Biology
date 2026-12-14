@@ -128,8 +128,7 @@ def parse_arguments():
 
     parser.add_argument(
         "--create_model",
-        choices=[True, False],
-        default = True,
+        action="store_true",
         help=("Whether to create model from pipeline"))
 
     parser.add_argument(
@@ -142,7 +141,7 @@ def parse_arguments():
         "--drug_info",
         nargs = 2,
         required = False,
-        help=("Drug information: drug name conc"))
+        help=("Drug information: drug name than concentration in uM"))
 
     parser.add_argument(
         "--treated_sample",
@@ -158,8 +157,8 @@ def parse_arguments():
 # Main pipeline function
 # ---------------------------------------------------------------------
 
-def run_pipeline(stage, skip_existing=False, create_model=True,
-                 model_drugs = None, drug_info = False, treated_sample = False):
+def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
+                 drug_info = False, treated_sample = False):
     """
     Run the selected pipeline stage.
 
@@ -182,6 +181,8 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
     SCORING_PATH = Path(__file__).parent/"output/scoring"
     BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
 
+    dirs = [DATA_FOLDER,PROCESSED_PATH,SCBT_PATH,NX_PATH,DRUG_INFO_PATH,
+            TRAINING_PATH,PREDICTIONS_PATH,SCORING_PATH,BULK_EXP_PATH]
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     # Creating a list of Path files to feed or loop through
@@ -235,6 +236,11 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
     if create_model:
         print("\n=== Creating Model from Pipeline Stage ===")
+        for d in dirs:
+            if not d.is_dir():
+                print(f"Creating directory {d}")
+                d.mkdir(parents=True, exist_ok=True)
+
         run_model_creation(create_model, model_drugs, timestamp=timestamp)
 
     return results
@@ -247,7 +253,7 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 if __name__ == "__main__":
     arguments = parse_arguments()
     if arguments.treated_sample:
-        treated_tree=arguments.treated_sample
+        treated_sample=arguments.treated_sample
     else:
         treated_sample= False
 
@@ -266,5 +272,4 @@ if __name__ == "__main__":
         model_drugs = arguments.model_drugs,
         drug_info=drug_info,
         treated_sample=treated_sample
-
     )
