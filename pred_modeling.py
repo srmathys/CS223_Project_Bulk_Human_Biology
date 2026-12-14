@@ -4,43 +4,83 @@
 # Adding the information required to do the predictive modeling
 #
 
-
-
 import pandas as pd
 import networkx as nx
 from pathlib import Path
 import pickle
+import sys
+
 from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 from scipy.stats import spearmanr
 from sklearn.metrics import r2_score
 from sklearn.ensemble import RandomForestRegressor
 from datetime import datetime
 
+# Helper functions and main functions to deal with predictions
+# Stores as necessary
+
+def rdkit_summary(drugs):
+    return
+
+# Apply the values from prediction to the nodes on the graph
+# Save the graph in predictions
+def predict_to_graph(FILE, prediction, timestamp):
+    with open(f"./output/networkx/{FILE.stem}_nx.pkl", "rb") as f:
+        G = pickle.load(f)
+
+    #prediction dataframes has nodes saved as node_id
+    for row in prediction.itertuples():
+
+        G.nodes[row.Index]["pred_lcIC50"]=row.pred_lcIC50
+        G.nodes[row.Index]["pred_LINCS_reversal"]=row.pred_LINCS_reversal
+
+    with open(f"./output/predictions/{FILE.stem}_{timestamp}_nx.pkl", "wb") as f:
+        pickle.dump(G, f, protocol = pickle.HIGHEST_PROTOCOL)
 
 # Take a model and the dataframe to fit and ensure they are aligned
 # prior to running the model
-def rdkit_summary(drugs):
-
-
 def model_align(model, df):
     df_aligned = df.reindex(columns=model.feature_names_in_,
                             fill_value=0)
     return df_aligned
 
 # Get the centroids as a dataframe for model to build
-def centroids(G: nx.Graph, T = False):
+def centroids(G: nx.Graph, Transpose = False):
     cols = {}
     tips = [n for n in G if G.out_degree(n) == 0]
-    symbols = G.graph["hvgs_symbol"]
+    # prevents duplicates from causing issues if using ensembl ids
+    symbols = G.graph["hvgs_ensembl"]
     for tip in tips:
         cols[tip] = G.nodes[tip]["hvg_mean_expr"]
 
     # exports out in the form of genes x nodes
     df = pd.DataFrame(cols, index=symbols)
     # exports out in the form of nodes x genes
-    if T:
+    if Transpose:
         df = df.T
-    return df
+    return df, tips
+
+def create_X(FILE, DRUG, RDKIT_PATH = None):
+    if RDKIT_PATH is None:
+        folder = Path("./output/models/drug_info")
+        latest = max(folder.glob("*.csv"), key=lambda p: p.name, default=None)
+        if latest is None:
+            sys.exit("No rdkit files found")
+        else:
+            rdk_df = pd.read_csv(latest, header = 0).iloc[:,1:]
+    else:
+        rdk_df = pd.read_csv(RDKIT_PATH, header=0).iloc[:, 1:]
+
+    with open(f"./output/networkx/{FILE.stem}_nx.pkl", "rb") as f:
+        G = pickle.load(f)
+
+    drug_info = rdk_df[rdk_df["drug_name"].str.upper() == DRUG.upper()]
+
+    df, nodes = centroids(G, Transpose = True)
+    X = pd.concat([df.reset_index(drop = True), drug_info.reset_index(drop=True)],
+                  axis = 1).ffill().drop(columns=['drug_name', 'chembl_id'])
+
+    return X, nodes
 
 # This prepares the testing dataframe
 # Prior to testing
@@ -53,10 +93,8 @@ def modeling_data(FILE_DIR, RDKIT_PATH, timestamp):
         # get the graph file that matches
         with open(f"./output/networkx/{file.stem}_nx.pkl", "rb") as f:
             G = pickle.load(f)
-
         # start building the dataframes with nodes
-        df = centroids(G, True)
-
+        df, _ = centroids(G, True)
         df.reset_index(names="node_id", inplace=True)
         # get the scoring file that matches
         scores = pd.read_csv(f"./output/scoring/{file.stem}_scoring.csv", header =0 )
@@ -121,22 +159,37 @@ def model_save(model):
     with open(f"./output/models/{timestamp}_rfmodel.pkl", "wb") as f:
         pickle.dump(model, f, protocol = pickle.HIGHEST_PROTOCOL)
 
-def model_load(file):
-    with open(f'./output/models/{file.stem}_rfmodel.pkl', 'rb') as f:
-        rf = pickle.load(f)
+def model_load(file=None):
+    if file is None:
+        folder = Path("./output/models/")
+        latest = max(folder.glob("*.pkl"), key = lambda p: p.name, default = None)
+        if latest is None:
+            sys.exit("No model files found")
+        else:
+            with open(latest, "rb") as f:
+                rf = pickle.load(f)
+    else:
+        with open(f'./output/models/{file.stem}_rfmodel.pkl', 'rb') as f:
+            rf = pickle.load(f)
     return rf
 
-def model_predict(model, X):
+def model_predict(model, X, node_ids):
     # Aligns input prior to run
+    print(node_ids)
     X_aligned = model_align(model, X)
+    # gives back prediction numpyarray with size of rows x 2
     prediction = model.predict(X_aligned)
-    # gives back prediction dataframe with size of rows x 2
+    prediction = pd.DataFrame(prediction, columns = ["pred_lcIC50","pred_LINCS_reversal"])
+    prediction["node_id"] = node_ids
     return prediction
 
-def modeling(fit=True, test=False):
-    FILE_DIR = Path("./output/processed_data")
-    timestamp = datetime.now().strftime("%Y%m%d-%H%M")
-    X,y = modeling_data(FILE_DIR, "./drug_output_check/RDKit_descriptors.csv", timestamp)
+def create_model(fit=True, test=False, timestamp = None):
+    # get timestamp if not passed through
+    if timestamp is None:
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M")
+    FILE_DIR = Path("./data")
+    X,y = modeling_data(FILE_DIR, "./output/models/drug_info/RDKit_descriptors.csv", timestamp)
+
     model_params = {"n_estimators": 1000,
                     "max_features": 0.1,  # the sklearn default (all features) is too greedy for 5444 columns
                     "min_samples_leaf": 5,
@@ -147,4 +200,30 @@ def modeling(fit=True, test=False):
     if fit:
         model = model_fit(X, y, model_params)
         model_save(model)
+        X.to_csv(f"./output/models/training_matrix/{timestamp}.csv", index = False)
+
+def run_model(FILE, DRUG, timestamp, model_name = None):
+    # load in the model to use (default is last created)
+    model = model_load(model_name)
+    # Open up the file as graph and create X array for analysis
+    X, nodes = create_X(FILE, DRUG, None)
+    print(nodes)
+    # Align to the model used
+    X = model_align(model, X)
+    # Create prediction
+    prediction = model_predict(model, X, nodes)
+    prediction = prediction.set_index("node_id")
+    # Save prediction dataframe to csv for future reference using file and timestamp
+    prediction.to_csv(f"./output/predictions/{FILE.stem}_{timestamp}.csv", index = True)
+    return prediction
+
+
+#
+File = Path("./data/human_bone_marrow_hematopoieticd.h5ad")
+Drug = "Erlotinib"
+timestamp = datetime.now().strftime("%Y%m%d-%H%M")
+#create_model( True, False, timestamp)
+prediction = run_model(File,Drug,timestamp)
+predict_to_graph(File,prediction,timestamp)
+
 

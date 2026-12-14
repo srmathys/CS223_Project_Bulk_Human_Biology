@@ -74,12 +74,12 @@ def run_graph_stage(files):
     return
 
 def run_model_creation(create_model=True, drugs, test = False ):
-    from pred_modeling import modeling
+    from pred_modeling import create_model
     modeling(create_model, drugs, test)
     return
 
 def run_treatment_model():
-    from pred_modeling import
+    #from pred_modeling import
     return
 
 # ---------------------------------------------------------------------
@@ -138,7 +138,7 @@ def parse_arguments():
         "--drug_info",
         nargs = 2,
         required = False,
-        help=("Drug information"))
+        help=("Drug information: drug name conc"))
 
     parser.add_argument(
         "--treated_tree",
@@ -218,7 +218,8 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
         print("\n=== Creating Model from Pipeline Stage ===")
         run_model_creation(create_model, model_drugs)
 
-    if treated_tree
+    if treated_tree:
+        return
 
 
 
