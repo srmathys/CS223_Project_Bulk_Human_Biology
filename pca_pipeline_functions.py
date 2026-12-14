@@ -298,13 +298,13 @@ def run_pca_pipeline(
 
     # Default input directory contains processed AnnData files.
     if input_dir is None:
-        input_dir = project_dir / "output"
+        input_dir = project_dir / "output/processed"
     else:
         input_dir = Path(input_dir)
 
     # Save the standardized files directly in output.
     if output_dir is None:
-        output_dir = project_dir / "output"
+        output_dir = project_dir / "output/processed"
     else:
         output_dir = Path(output_dir)
 
@@ -319,7 +319,7 @@ def run_pca_pipeline(
             "*_processed.h5ad"
         )
     )
-
+    print(f"Found {len(input_files)} input files to run PCA analysis")
     if len(input_files) != 4:
         raise RuntimeError(
             f"Expected 4 processed files, "
