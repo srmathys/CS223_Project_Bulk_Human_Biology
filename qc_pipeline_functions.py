@@ -287,10 +287,7 @@ def looks_already_processed(adata):
 
 def compact_and_save(namespace, output_file):
     """
-    Save AnnData with compression.
-
-    For datasets already containing normalized data, duplicate layers
-    and duplicate raw matrices are removed when safe.
+    Save AnnData while preserving X, raw, and existing layers.
     """
 
     adata = namespace.get("adata")
@@ -298,16 +295,18 @@ def compact_and_save(namespace, output_file):
     if adata is None:
         return False
 
-    if looks_already_processed(adata):
+    if adata.X is None:
+        raise RuntimeError(
+            "adata.X is missing; the AnnData object cannot be saved."
+        )
 
-        # Remove unnecessary duplicate expression layers.
-        for layer_name in list(adata.layers.keys()):
-            del adata.layers[layer_name]
+    print("Primary expression matrix present:", adata.X is not None)
+    print("Raw data preserved:", adata.raw is not None)
+    print(
+        "Layers preserved:",
+        list(adata.layers.keys()),
+    )
 
-        # Remove raw if it duplicates adata.X.
-        adata.raw = None
-
-    # Save using gzip compression.
     adata.write_h5ad(
         output_file,
         compression="gzip",
