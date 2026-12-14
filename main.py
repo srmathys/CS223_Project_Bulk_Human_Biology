@@ -79,9 +79,23 @@ def run_graphing_stage(files):
             print(f"NetworkX graph creation failed for {file.stem}")
     return
 
-def run_model_creation(drugs, timestamp, create_model=True, test = False):
+def run_drug_scoring(files, drugs, timestamp):
+    from GDSC_drug_sensitivity_score import scoring
+    try:
+        scores = scoring(files, timestamp, drugs)
+        return scores
+    except Exception:
+        traceback.print_exc()
+        print("Drug Scoring Failed")
+        return None
+
+def run_model_creation(FILES, scores, timestamp, test = False):
     from pred_modeling import create_model
-    create_model(drugs, test)
+    try:
+        create_model(FILES, scores, timestamp, fit = True, test= test)
+    except Exception:
+        traceback.print_exc()
+        print("Model Creation Failed")
     return
 
 def run_treatment_model(File, Drug, timestamp):
@@ -186,11 +200,10 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
     DRUG_INFO_PATH = Path(__file__).parent/"output/models/drug_info"
     TRAINING_PATH = Path(__file__).parent/"output/models/training_matrix"
     PREDICTIONS_PATH = Path(__file__).parent/"output/predictions"
-    SCORING_PATH = Path(__file__).parent/"output/scoring"
     BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
 
     dirs = [DATA_FOLDER,PROCESSED_PATH,SCBT_PATH,NX_PATH,DRUG_INFO_PATH,
-            TRAINING_PATH,PREDICTIONS_PATH,SCORING_PATH,BULK_EXP_PATH]
+            TRAINING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH]
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     # Creating a list of Path files to feed or loop through
@@ -243,7 +256,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
             sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
         if not treated_sample:
             sys.exit("Please retry with the sample file name")
-        run_treatment_model(treated_sample,drug_info)
+        run_treatment_model(treated_sample,drug_info, timestamp)
 
 
 
@@ -254,7 +267,11 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
                 print(f"Creating directory {d}")
                 d.mkdir(parents=True, exist_ok=True)
 
-        run_model_creation(create_model, model_drugs, timestamp=timestamp)
+        print("\n=== Getting Drug Scores ===")
+        scores = run_drug_scoring(FILES, model_drugs, timestamp)
+        print("\n== Creating, Testing, and Fitting Model for Input Drugs ===")
+        run_model_creation(FILES, scores, timestamp = timestamp, test = True)
+        print("\n=== Model Testing and Fitting Completed ===")
 
     return results
 

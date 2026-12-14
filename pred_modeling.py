@@ -2,20 +2,25 @@
 
 # Helper functions written by SRM
 # Adding the information required to do the predictive modeling
-#
 
+# Imports for general use
 import pandas as pd
 import networkx as nx
 from pathlib import Path
 import pickle
 import sys
-
+# imports for modeling
 from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 from scipy.stats import spearmanr
 from sklearn.metrics import r2_score
 from sklearn.ensemble import RandomForestRegressor
 from datetime import datetime
-
+#imports for graphing portion
+import math
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.patches import Circle
+from matplotlib.patches import Patch
 
 # To get the fractional kill efficiency
 def kill_efficiency(conc, lnIC50):
@@ -30,7 +35,8 @@ def kill_efficiency(conc, lnIC50):
 
 # rewrite this a little bit. Or at least this is a good start
 # made entirely through claude prompting
-def bt_graph(graph):
+# Where G is graph object
+def bt_graph(G):
      root = next(n for n in G if G.in_degree(n) == 0)
      tips = [n for n in G if G.out_degree(n) == 0]
      tipset = set(tips)
@@ -193,20 +199,21 @@ def create_X(FILE, DRUG, RDKIT_PATH = None):
 
 # This prepares the testing dataframe
 # Prior to testing
-def modeling_data(FILE_DIR, RDKIT_PATH, timestamp):
+def modeling_data(FILES, scores, timestamp):
     # Path_list is a list of path objects
     # The drug is which information
     # First need to make the main columns for the dataframe to use
     df_list = []
-    for file in FILE_DIR.iterdir():
+    for file in FILES:
         # get the graph file that matches
         with open(f"./output/networkx/{file.stem}_nx.pkl", "rb") as f:
             G = pickle.load(f)
         # start building the dataframes with nodes
         df, _ = centroids(G, True)
         df.reset_index(names="node_id", inplace=True)
-        # get the scoring file that matches
-        scores = pd.read_csv(f"./output/scoring/{file.stem}_scoring.csv", header =0 )
+        print(scores.head())
+        # if scores is needed from a csv file (turned off by default)
+        #scores = pd.read_csv(f"./output/scoring/{file.stem}_scoring.csv", header =0 )
         drugs = scores["Drug"].unique().tolist()
         temp_list = []
         for drug in drugs:
@@ -218,7 +225,7 @@ def modeling_data(FILE_DIR, RDKIT_PATH, timestamp):
         df = pd.concat(temp_list, ignore_index=True)
         df_list.append(df)
     df = pd.concat(df_list, ignore_index=True)
-    chem_sig = pd.read_csv(RDKIT_PATH, header = 0).iloc[:,1:]
+    chem_sig = pd.read_csv(f"./output/models/drug_info/{timestamp}_rdkit.csv", header = 0).iloc[:,1:]
     # convert the drug names to upper to match initial dataframe
     chem_sig["drug_name"] = chem_sig["drug_name"].str.upper()
     full_df = (pd.merge(df, chem_sig,
@@ -244,9 +251,9 @@ def model_test_separate(X, y, params):
               "Spearman:", round(spearmanr(y[t], pred)[0], 3))
 
 def model_test(X, y, params):
+    print("Test model performance")
     cv = KFold(n_splits=10, shuffle=True, random_state=42)
     rf = RandomForestRegressor(**params)
-
     pred = cross_val_predict(rf, X, y, cv=cv)
     for i, name in enumerate(y.columns):
         print( name,"R2:", round(r2_score(y.iloc[:,i], pred[:,i]), 3),
@@ -291,12 +298,9 @@ def model_predict(model, X, node_ids):
     prediction["node_id"] = node_ids
     return prediction
 
-def create_model(fit=True, test=False, timestamp = None):
-    # get timestamp if not passed through
-    if timestamp is None:
-        timestamp = datetime.now().strftime("%Y%m%d-%H%M")
-    FILE_DIR = Path("./data")
-    X,y = modeling_data(FILE_DIR, "./output/models/drug_info/RDKit_descriptors.csv", timestamp)
+def create_model(FILES, scores, timestamp, fit=True, test=False):
+    # Creates a model using the data previously obtained and passed through
+    X,y = modeling_data(FILES, scores, timestamp)
 
     model_params = {"n_estimators": 1000,
                     "max_features": 0.1,  # the sklearn default (all features) is too greedy for 5444 columns
@@ -306,6 +310,7 @@ def create_model(fit=True, test=False, timestamp = None):
     if test:
         model_test(X, y, model_params)
     if fit:
+        #fits the model and saves it for later use based on timestamp
         model = model_fit(X, y, model_params)
         model_save(model)
         X.to_csv(f"./output/models/training_matrix/{timestamp}.csv", index = False)
@@ -325,12 +330,6 @@ def run_model(FILE, DRUG, timestamp, model_name = None):
     return prediction
 
 
-#
-File = Path("./data/human_bone_marrow_hematopoieticd.h5ad")
-Drug = "Erlotinib"
-timestamp = datetime.now().strftime("%Y%m%d-%H%M")
-#create_model( True, False, timestamp)
-prediction = run_model(File,Drug,timestamp)
-predict_to_graph(File,prediction,timestamp)
+
 
 
