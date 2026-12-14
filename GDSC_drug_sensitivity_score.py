@@ -64,7 +64,7 @@ def fetch_chembl_data(drug_names, max_ic50_per_drug=100):
 # ==========================================
 # 2. RDKit: Compute Molecular Descriptors
 # ==========================================
-def compute_rdkit_descriptors(mol_df):
+def save_rdkit_descriptors(mol_df, timestamp):
     if mol_df.empty:
         return pd.DataFrame()
 
@@ -90,8 +90,8 @@ def compute_rdkit_descriptors(mol_df):
             "QED": Descriptors.qed(mol),
         }
         descriptor_rows.append(desc)
-
-    return pd.DataFrame(descriptor_rows)
+    df = pd.DataFrame(descriptor_rows)
+    df.to_csv(f"./output/drug_info/{timestamp}_rdkit.csv", index=False)
 
 # ==========================================
 # 3. LINCS L1000: Fetch Perturbation Signatures (via iLINCS API)
@@ -421,23 +421,26 @@ def centroids(G: nx.Graph):
 # ==========================================
 
 
+# Modifications to method by SRM to fit into Main
+# Listed after change with -SRM
 
-if __name__ == "__main__":
-    DRUGS = ["Erlotinib", "Temozolomide", "Palbociclib"]
+def scoring(FILES,DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"],timestamp):
+    #added this script as scoring instead of main, and moved the loop to go through list of initial
+    #files that were provided earlier and default drugs -SRM
     print("Fetching chembl data")
   # CH - Pull drug data from download_drug_info script
-    _, df_chembl_ic50 = fetch_chembl_data(DRUGS, max_ic50_per_drug=100)
+    df_mols, df_chembl_ic50 = fetch_chembl_data(DRUGS, max_ic50_per_drug=100)
     print("Fetching LINCS1000 signatures")
     df_lincs = fetch_lincs_signatures(DRUGS, max_sigs_per_drug=3)
     print("Fetching GDSC IC50")
     df_gdsc = fetch_gdsc_ic50(DRUGS)
-
+    print("Fetching and Saving RDKit_descriptors")
+    save_rdkit_descriptors(df_mols)
 
 #Having it loop through, they all have the same paths
 # add function from before. - SRM
     GRAPH_DIR =Path("./output/networkx")
-    FILE_DIR = Path("./output/processed_data")
-    for file in FILE_DIR.iterdir():
+    for file in FILES:
         print("Loading NetworkX Graph")
         with open(f"{GRAPH_DIR}/{file.stem}_nx.pkl", "rb") as f:
             G = pickle.load(f)
@@ -497,3 +500,5 @@ if __name__ == "__main__":
 
         print("\nCombined Node-Level Drug Sensitivity & Signature Reversal:")
         print(combined_summary.round(3))
+
+#if __name__ == "__main__":

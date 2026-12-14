@@ -48,7 +48,8 @@ def scbt(file, pca_val=None):
         file_obj = Path(file)
     # making sure it's a file object. May need to revamp
     # allows for programmatic names
-    adata = ad.read_h5ad(file_obj)
+    pro_path = Path(f"./output/processed/{file_obj.stem}_processed.h5ad")
+    adata = ad.read_h5ad(pro_path)
 
 
     if pca_val is None:
@@ -69,7 +70,7 @@ def scbt(file, pca_val=None):
         ro.globalenv['pca_matrix'] = pca_matrix
         ro.globalenv['samples'] = ro.StrVector(samples)
         ro.globalenv['file_name']= ro.StrVector([file_obj.stem]) #to get the names labeled
-        ro.globalenv["out_dir"]= ro.StrVector(['./output/scbt_data']) #specify
+        ro.globalenv["out_dir"]= ro.StrVector(['./output/scbt']) #specify
 
     # Following script below
     # out is a function that just creates better path object
@@ -96,7 +97,7 @@ def scbt(file, pca_val=None):
         )
     
     out <- function(name) file.path(out_dir, paste0(file_name, "_",name)) 
-    
+    print("Writing out scbubbletree exports: summaries, assignments, edges")
     write.csv(bubbletree$tree_meta, out("scbt_sum.csv"), row.names = FALSE)
     
     write.csv(cell_clusters, out("scbt_assign.csv"), row.names = FALSE)
@@ -105,16 +106,11 @@ def scbt(file, pca_val=None):
     edges <- data.frame(parent = as.integer(d$parent), child = as.integer(d$node),
                     length = as.numeric(d$branch.length), label = as.character(d$label),
                     is_tip = as.logical(d$isTip))
+    
     write.csv(edges[edges$parent != edges$child, ], out("scbt_edges.csv"), row.names = FALSE)
 
     """)
 
-
-# need to add it as not used as main. Quick information until then.
-
-FILE_DIR = Path("./output/processed_data")
-for file in FILE_DIR.iterdir():
-    scbt(file)
 
 
 

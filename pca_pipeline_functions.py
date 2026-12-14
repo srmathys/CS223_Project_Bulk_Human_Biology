@@ -62,12 +62,11 @@ def detect_and_prepare_expression(adata):
         raise RuntimeError(
             "The expression matrix contains no values."
         )
-
+    print(values.size)
     # Inspect at most one million values for efficient detection.
     sample = values[
-        : min(values.size, 1_000_000)
-    ]
-
+        : min(values.size, 1_000_000)]
+    print(sample)
     minimum = float(sample.min())
     maximum = float(sample.max())
 
@@ -198,7 +197,7 @@ def prepare_one_dataset(
     print(f"\nReading: {input_file.name}")
 
     # Load one dataset at a time.
-    adata = sc.read_h5ad(input_file)
+    adata = ad.read_h5ad(input_file)
 
     print("Original shape:", adata.shape)
 
@@ -298,13 +297,13 @@ def run_pca_pipeline(
 
     # Default input directory contains processed AnnData files.
     if input_dir is None:
-        input_dir = project_dir / "output"
+        input_dir = project_dir / "output/processed"
     else:
         input_dir = Path(input_dir)
 
     # Save the standardized files directly in output.
     if output_dir is None:
-        output_dir = project_dir / "output"
+        output_dir = project_dir / "output/processed"
     else:
         output_dir = Path(output_dir)
 
@@ -319,7 +318,7 @@ def run_pca_pipeline(
             "*_processed.h5ad"
         )
     )
-
+    print(f"Found {len(input_files)} input files to run PCA analysis")
     if len(input_files) != 4:
         raise RuntimeError(
             f"Expected 4 processed files, "
