@@ -11,7 +11,7 @@ import argparse
 import os
 from pathlib import Path
 import sys
-
+from datetime import datetime
 
 # ---------------------------------------------------------------------
 # Pipeline-stage functions
@@ -73,13 +73,17 @@ def run_graph_stage(files):
             print(f"NetworkX graph creation failed for {file.stem}")
     return
 
-def run_model_creation(create_model=True, drugs, test = False ):
+def run_model_creation(drugs, timestamp, create_model=True, test = False):
     from pred_modeling import create_model
-    modeling(create_model, drugs, test)
+    create_model(drugs, test)
     return
 
-def run_treatment_model():
-    #from pred_modeling import
+def run_treatment_model(File, Drug, timestamp):
+    from pred_modeling import run_model, predict_to_graph
+
+    # create_model( True, False, timestamp)
+    prediction = run_model(File, Drug, timestamp)
+    predict_to_graph(File, prediction, timestamp)
     return
 
 # ---------------------------------------------------------------------
@@ -141,10 +145,10 @@ def parse_arguments():
         help=("Drug information: drug name conc"))
 
     parser.add_argument(
-        "--treated_tree",
+        "--treated_sample",
         type = str,
         required = False,
-        help = ("The name of the file (without extension) to use for the treated tree.")
+        help = ("The name of the sample set (without extension) to use for the treatment.")
     )
 
     return parser.parse_args()
@@ -155,7 +159,7 @@ def parse_arguments():
 # ---------------------------------------------------------------------
 
 def run_pipeline(stage, skip_existing=False, create_model=True,
-                 model_drugs = None, drug_info = False, treated_tree = False):
+                 model_drugs = None, drug_info = False, treated_sample = False):
     """
     Run the selected pipeline stage.
 
@@ -167,7 +171,19 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
     created by earlier stages.
     """
     # Using the default Data Folder (for SRM code blocks)
-    DATA_FOLDER = Path("./data")
+    # Setting this up for directory checks
+    DATA_FOLDER = Path(__file__).parent/"data"
+    PROCESSED_PATH = Path(__file__).parent/"output/processed"
+    SCBT_PATH = Path(__file__).parent/"output/scbt"
+    NX_PATH = Path(__file__).parent/"output/networkx"
+    DRUG_INFO_PATH = Path(__file__).parent/"output/models/drug_info"
+    TRAINING_PATH = Path(__file__).parent/"output/models/training_matrix"
+    PREDICTIONS_PATH = Path(__file__).parent/"output/predictions"
+    SCORING_PATH = Path(__file__).parent/"output/scoring"
+    BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
+
+
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     # Creating a list of Path files to feed or loop through
     FILES = sorted(DATA_FOLDER.glob("*.h5ad"))
 
@@ -175,18 +191,20 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
     if stage in {"qc", "all"}:
         print("\n=== Starting QC stage ===")
-
+        # Making sure all the directories that we need exist
+        PROCESSED_PATH.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        # run the stage
         results["qc"] = run_qc_stage(
             skip_existing=skip_existing
         )
-
         print("=== QC stage complete ===")
 
     if stage in {"pca", "all"}:
         print("\n=== Starting PCA/HVG stage ===")
-
         results["pca"] = run_pca_stage()
-
         print("=== PCA/HVG stage complete ===")
 
     if stage in {"graph", "all"}:
@@ -194,12 +212,10 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
         print("\n=== Starting Bubble Tree Clusters and Graphing ===")
         # Ensuring that the Directories I need exist
         print("\n=== Confirming Directories ===")
-        SCBT_PATH = Path("./output/scbt_data")
         SCBT_PATH.mkdir(
             parents=True,
             exist_ok=True,
         )
-        NX_PATH = Path("./output/networkx")
         NX_PATH.mkdir(
             parents=True,
             exist_ok=True,
@@ -211,17 +227,15 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
         print("\n=== Switching to treatment information Modeling Stage ===")
         if not drug_info:
             sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
+        if not treated_sample:
+            sys.exit("Please retry with the sample file name")
+        run_treatment_model(treated_sample,drug_info)
 
 
 
     if create_model:
         print("\n=== Creating Model from Pipeline Stage ===")
-        run_model_creation(create_model, model_drugs)
-
-    if treated_tree:
-        return
-
-
+        run_model_creation(create_model, model_drugs, timestamp=timestamp)
 
     return results
 
@@ -232,10 +246,10 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 
 if __name__ == "__main__":
     arguments = parse_arguments()
-    if arguments.treated_tree:
-        treated_tree=arguments.treated_tree
+    if arguments.treated_sample:
+        treated_tree=arguments.treated_sample
     else:
-        treated_tree= False
+        treated_sample= False
 
     if arguments.drug_info:
         drug_info = arguments.drug_info
@@ -251,6 +265,6 @@ if __name__ == "__main__":
         create_model=arguments.create_model,
         model_drugs = arguments.model_drugs,
         drug_info=drug_info,
-        treated_tree=treated_tree
+        treated_sample=treated_sample
 
     )
