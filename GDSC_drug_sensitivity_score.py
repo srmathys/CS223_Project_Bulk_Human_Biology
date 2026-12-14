@@ -96,7 +96,7 @@ def save_rdkit_descriptors(mol_df, timestamp):
         descriptor_rows.append(desc)
     df = pd.DataFrame(descriptor_rows)
     # Saving out dataframe to csv file for later -SRM
-    df.to_csv(f"./output/models/drug_info/{timestamp}_rdkit.csv", index=False)
+    df.to_csv(f"./output/models/drug_info/{timestamp}_rdkit.csv", index = False)
 
 # ==========================================
 # 3. LINCS L1000: Fetch Perturbation Signatures (via iLINCS API)

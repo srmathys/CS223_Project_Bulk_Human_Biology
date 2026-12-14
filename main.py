@@ -97,12 +97,14 @@ def run_model_creation(FILES, timestamp, test = False):
         print("Model Creation Failed")
     return
 
-def run_treatment_model(File, Drug, timestamp):
-    from pred_modeling import run_model, predict_to_graph
-
+def run_treatment_model(file, drug, timestamp):
+    # drug is a tuple, with position 0 of name, 1 of conc
+    from pred_modeling import run_model, predict_to_graph, drug_dosed_graph, bt_graph
     # create_model( True, False, timestamp)
-    prediction = run_model(File, Drug, timestamp)
-    predict_to_graph(File, prediction, timestamp)
+    prediction = run_model(file, drug[0], timestamp)
+    G = predict_to_graph(file, prediction, timestamp)
+    G = drug_dosed_graph(drug[0], drug[1], G)
+    bt_graph(G,file, timestamp)
     return
 
 # ---------------------------------------------------------------------
@@ -161,7 +163,7 @@ def parse_arguments():
     parser.add_argument(
         "--drug_info",
         nargs = 2,
-        required = False,
+        default = ["Erlotinib", 25],
         help=("Drug information: drug name than concentration in uM"))
 
     parser.add_argument(
@@ -203,7 +205,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
     BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
 
     dirs = [DATA_FOLDER,PROCESSED_PATH,SCBT_PATH,NX_PATH,DRUG_INFO_PATH,
-            TRAINING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH]
+            TRAINING_PATH,SCORING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH]
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     # Creating a list of Path files to feed or loop through
@@ -268,9 +270,9 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
                 d.mkdir(parents=True, exist_ok=True)
 
         print("\n=== Getting Drug Scores ===")
-        scores = run_drug_scoring(FILES, model_drugs, timestamp)
+        run_drug_scoring(FILES, model_drugs, timestamp)
         print("\n== Creating, Testing, and Fitting Model for Input Drugs ===")
-        run_model_creation(FILES, scores, timestamp = timestamp, test = True)
+        run_model_creation(FILES, timestamp, test = True)
         print("\n=== Model Testing and Fitting Completed ===")
 
     return results
@@ -283,7 +285,8 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
 if __name__ == "__main__":
     arguments = parse_arguments()
     if arguments.treated_sample:
-        treated_sample=arguments.treated_sample
+        treated_sample=Path(arguments.treated_sample)
+
     else:
         treated_sample= False
 

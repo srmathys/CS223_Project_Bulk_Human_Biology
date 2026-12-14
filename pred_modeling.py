@@ -75,7 +75,7 @@ def drug_dosed_graph(
 
 # Matplotlib graphing mostly created through Claude prompting with variable
 # definition by SRM where G is being fed a networkx graph object
-def bt_graph(G):
+def bt_graph(G, file, timestamp):
      root = next(n for n in G if G.in_degree(n) == 0)
      tips = [n for n in G if G.out_degree(n) == 0]
      tipset = set(tips)
@@ -128,7 +128,10 @@ def bt_graph(G):
      ax.legend(handles=[Patch(fc="red", label="affected"), Patch(fc="tab:blue", label="not affected")],
                loc="upper right", frameon=False)
      ax.axis("off")
+     plt.title(f"{file.stem}")
+     plt.savefig(f"./output/predictions/{file.stem}_{timestamp}.png")
      plt.show()
+
 
 # Helper functions and main functions to deal with predictions
 
@@ -164,6 +167,7 @@ def predict_to_graph(FILE, prediction, timestamp):
 
     with open(f"./output/predictions/{FILE.stem}_{timestamp}_nx.pkl", "wb") as f:
         pickle.dump(G, f, protocol = pickle.HIGHEST_PROTOCOL)
+    return G
 
 # Take a model and the dataframe to fit and ensure they are aligned
 # prior to running the model
@@ -182,9 +186,9 @@ def create_X(FILE, DRUG, RDKIT_PATH = None):
         if latest is None:
             sys.exit("No rdkit files found")
         else:
-            rdk_df = pd.read_csv(latest, header = 0).iloc[:,1:]
+            rdk_df = pd.read_csv(latest, header = 0)
     else:
-        rdk_df = pd.read_csv(RDKIT_PATH, header=0).iloc[:, 1:]
+        rdk_df = pd.read_csv(RDKIT_PATH, header=0)
 
     with open(f"./output/networkx/{FILE.stem}_nx.pkl", "rb") as f:
         G = pickle.load(f)
@@ -199,7 +203,7 @@ def create_X(FILE, DRUG, RDKIT_PATH = None):
 
 # This prepares the testing dataframe
 # Prior to testing
-def modeling_data(FILES, scores, timestamp):
+def modeling_data(FILES, timestamp):
     # Path_list is a list of path objects
     # The drug is which information
     # First need to make the main columns for the dataframe to use
@@ -211,8 +215,9 @@ def modeling_data(FILES, scores, timestamp):
         # start building the dataframes with nodes
         df, _ = centroids(G, True)
         df.reset_index(names="node_id", inplace=True)
-        print(scores.head())
-        # if scores is needed from a csv file (turned off by default)
+
+        # Load matching scores from csv output files - SRM
+
         scores = pd.read_csv( f"./output/models/scoring/{file.stem}_{timestamp}_scoring.csv", header = 0 )
         drugs = scores["Drug"].unique().tolist()
         temp_list = []
@@ -225,17 +230,16 @@ def modeling_data(FILES, scores, timestamp):
         df = pd.concat(temp_list, ignore_index=True)
         df_list.append(df)
     df = pd.concat(df_list, ignore_index=True)
-    chem_sig = pd.read_csv(f"./output/models/drug_info/{timestamp}_rdkit.csv", header = 0).iloc[:,1:]
+    chem_sig = pd.read_csv(f"./output/models/drug_info/{timestamp}_rdkit.csv", header = 0)
     # convert the drug names to upper to match initial dataframe
     chem_sig["drug_name"] = chem_sig["drug_name"].str.upper()
     full_df = (pd.merge(df, chem_sig,
                   left_on = "Drug", right_on="drug_name", how = "inner")
          .drop(columns = ["drug_name", "chembl_id", "Drug", "node_id"]))
     full_df.rename(columns = {"GDSC_Pred_LN_IC50":"LN_IC50"}, inplace = True)
-    #Saving in case you want to review later
-    full_df.to_csv(f"./output/models/{timestamp}.csv", index = False)
+
     # training set without answers
-    X = full_df.drop(columns=["LN_IC50","LINCS_Reversal_Corr"]).copy()
+    X = full_df.drop(columns=["LN_IC50","LINCS_Reversal_Corr"]).fillna(0).copy()
     # answer set
     y = full_df[["LN_IC50","LINCS_Reversal_Corr"]].copy()
     return X, y
@@ -269,9 +273,8 @@ def model_fit(X, y, params):
     return rf
 
 # Helper function which saves the model for later use
-def model_save(model):
+def model_save(model, timestamp):
     # Save for future use using Pickle Find with timestamp
-    timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     with open(f"./output/models/{timestamp}_rfmodel.pkl", "wb") as f:
         pickle.dump(model, f, protocol = pickle.HIGHEST_PROTOCOL)
 
@@ -298,9 +301,9 @@ def model_predict(model, X, node_ids):
     prediction["node_id"] = node_ids
     return prediction
 
-def create_model(FILES, scores, timestamp, fit=True, test=False):
+def create_model(FILES, timestamp, fit=True, test=False):
     # Creates a model using the data previously obtained and passed through
-    X,y = modeling_data(FILES, scores, timestamp)
+    X,y = modeling_data(FILES, timestamp)
 
     model_params = {"n_estimators": 1000,
                     "max_features": 0.1,  # the sklearn default (all features) is too greedy for 5444 columns
@@ -312,7 +315,7 @@ def create_model(FILES, scores, timestamp, fit=True, test=False):
     if fit:
         #fits the model and saves it for later use based on timestamp
         model = model_fit(X, y, model_params)
-        model_save(model)
+        model_save(model, timestamp)
         X.to_csv(f"./output/models/training_matrix/{timestamp}.csv", index = False)
 
 def run_model(FILE, DRUG, timestamp, model_name = None):
