@@ -1,3 +1,7 @@
+# coding: utf-8
+# This is the helper file to do the sensitivity scoring.
+# Modified from provided code from Dr. Leonard Wesley
+
 import networkx as nx
 from scipy.stats import spearmanr
 import pandas as pd
@@ -7,7 +11,6 @@ from rdkit import Chem
 from rdkit.Chem import Descriptors
 #CH - importing 3 new modules
 import io
-import urllib3
 import numpy as np
 import pickle
 from pathlib import Path
@@ -62,12 +65,13 @@ def fetch_chembl_data(drug_names, max_ic50_per_drug=100):
 
 
 # ==========================================
-# 2. RDKit: Compute Molecular Descriptors
+# 2. RDKit: Compute Molecular Descriptors for later
 # ==========================================
+
 def save_rdkit_descriptors(mol_df, timestamp):
     if mol_df.empty:
         return pd.DataFrame()
-
+    # Creates a dataframe file with information needed
     descriptor_rows = []
     for _, row in mol_df.iterrows():
         smiles = row.get("smiles")
@@ -76,7 +80,7 @@ def save_rdkit_descriptors(mol_df, timestamp):
         mol = Chem.MolFromSmiles(smiles)
         if mol is None:
             continue
-
+    #Adding descriptors, written by CH
         desc = {
             "drug_name": row["drug_name"],
             "chembl_id": row["chembl_id"],
@@ -91,7 +95,8 @@ def save_rdkit_descriptors(mol_df, timestamp):
         }
         descriptor_rows.append(desc)
     df = pd.DataFrame(descriptor_rows)
-    df.to_csv(f"./output/drug_info/{timestamp}_rdkit.csv", index=False)
+    # Saving out dataframe to csv file for later -SRM
+    df.to_csv(f"./output/models/drug_info/{timestamp}_rdkit.csv", index = False)
 
 # ==========================================
 # 3. LINCS L1000: Fetch Perturbation Signatures (via iLINCS API)
@@ -407,7 +412,7 @@ def compute_lincs_reversal_scores(
 #=============================
 # SRM Graph Helpers
 #===========================
-def centroids(G: nx.Graph):
+def get_centroids(G: nx.Graph):
     cols = {}
     tips = [n for n in G if G.out_degree(n) == 0]
     symbols = G.graph["hvgs_symbol"]
@@ -424,7 +429,7 @@ def centroids(G: nx.Graph):
 # Modifications to method by SRM to fit into Main
 # Listed after change with -SRM
 
-def scoring(FILES,DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"],timestamp):
+def scoring(FILES,timestamp, DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"]):
     #added this script as scoring instead of main, and moved the loop to go through list of initial
     #files that were provided earlier and default drugs -SRM
     print("Fetching chembl data")
@@ -435,7 +440,7 @@ def scoring(FILES,DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"],timestamp):
     print("Fetching GDSC IC50")
     df_gdsc = fetch_gdsc_ic50(DRUGS)
     print("Fetching and Saving RDKit_descriptors")
-    save_rdkit_descriptors(df_mols)
+    save_rdkit_descriptors(df_mols, timestamp)
 
 #Having it loop through, they all have the same paths
 # add function from before. - SRM
@@ -447,7 +452,7 @@ def scoring(FILES,DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"],timestamp):
 
     # Create centroids from graph -SRM
         print("Getting Centroid Data")
-        sc_profiles = centroids(G)
+        sc_profiles = get_centroids(G)
 
   # 2. Load your real single-cell bubble/node expression & reference bulk expression
   # sc_profiles: (n_genes, n_nodes) -> e.g., mean log-normalized expression per bubble
@@ -496,9 +501,11 @@ def scoring(FILES,DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"],timestamp):
 
         combined_summary.index.names = ["Drug", "Node"]
         print("Completed scoring")
-        combined_summary.to_csv(f"./output/scoring/{file.stem}_scoring.csv")
 
+        # Return out the combined_summary and save with time stamping.
+        combined_summary.to_csv(f"./output/models/scoring/{file.stem}_{timestamp}_scoring.csv")
         print("\nCombined Node-Level Drug Sensitivity & Signature Reversal:")
         print(combined_summary.round(3))
+
 
 #if __name__ == "__main__":

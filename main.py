@@ -69,27 +69,42 @@ def run_bubbletree_stage(files):
             traceback.print_exc()
             print(f"scBubbleTree creation failed for {file.stem}")
 
-def run_graphing_stage(files):
+def run_graphing_stage(FILES):
     from scbt2nx import scbt_to_nx
-    for file in files:
+    for File in FILES:
         try:
-            scbt_to_nx(file)
+            scbt_to_nx(File)
         except Exception:
             traceback.print_exc()
-            print(f"NetworkX graph creation failed for {file.stem}")
+            print(f"NetworkX graph creation failed for {File.stem}")
     return
 
-def run_model_creation(drugs, timestamp, create_model=True, test = False):
+def run_drug_scoring(FILES, drugs, timestamp):
+    from GDSC_drug_sensitivity_score import scoring
+    try:
+        scoring(FILES, timestamp, drugs)
+    except Exception:
+        traceback.print_exc()
+        print("Drug Scoring Failed")
+        return None
+
+def run_model_creation(FILES, timestamp, test = False):
     from pred_modeling import create_model
-    create_model(drugs, test)
+    try:
+        create_model(FILES, timestamp, fit = True, test= test)
+    except Exception:
+        traceback.print_exc()
+        print("Model Creation Failed")
     return
 
-def run_treatment_model(File, Drug, timestamp):
-    from pred_modeling import run_model, predict_to_graph
-
+def run_treatment_model(file, drug, timestamp):
+    # drug is a tuple, with position 0 of name, 1 of conc
+    from pred_modeling import run_model, predict_to_graph, drug_dosed_graph, bt_graph
     # create_model( True, False, timestamp)
-    prediction = run_model(File, Drug, timestamp)
-    predict_to_graph(File, prediction, timestamp)
+    prediction = run_model(file, drug[0], timestamp)
+    G = predict_to_graph(file, prediction, timestamp)
+    G = drug_dosed_graph(drug[0], drug[1], G)
+    bt_graph(G,file, timestamp)
     return
 
 # ---------------------------------------------------------------------
@@ -148,7 +163,7 @@ def parse_arguments():
     parser.add_argument(
         "--drug_info",
         nargs = 2,
-        required = False,
+        default = ["Erlotinib", 25],
         help=("Drug information: drug name than concentration in uM"))
 
     parser.add_argument(
@@ -185,12 +200,12 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
     NX_PATH = Path(__file__).parent/"output/networkx"
     DRUG_INFO_PATH = Path(__file__).parent/"output/models/drug_info"
     TRAINING_PATH = Path(__file__).parent/"output/models/training_matrix"
+    SCORING_PATH = Path(__file__).parent/"output/models/scoring"
     PREDICTIONS_PATH = Path(__file__).parent/"output/predictions"
-    SCORING_PATH = Path(__file__).parent/"output/scoring"
     BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
 
     dirs = [DATA_FOLDER,PROCESSED_PATH,SCBT_PATH,NX_PATH,DRUG_INFO_PATH,
-            TRAINING_PATH,PREDICTIONS_PATH,SCORING_PATH,BULK_EXP_PATH]
+            TRAINING_PATH,SCORING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH]
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     # Creating a list of Path files to feed or loop through
@@ -243,7 +258,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
             sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
         if not treated_sample:
             sys.exit("Please retry with the sample file name")
-        run_treatment_model(treated_sample,drug_info)
+        run_treatment_model(treated_sample,drug_info, timestamp)
 
 
 
@@ -254,7 +269,11 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
                 print(f"Creating directory {d}")
                 d.mkdir(parents=True, exist_ok=True)
 
-        run_model_creation(create_model, model_drugs, timestamp=timestamp)
+        print("\n=== Getting Drug Scores ===")
+        run_drug_scoring(FILES, model_drugs, timestamp)
+        print("\n== Creating, Testing, and Fitting Model for Input Drugs ===")
+        run_model_creation(FILES, timestamp, test = True)
+        print("\n=== Model Testing and Fitting Completed ===")
 
     return results
 
@@ -266,7 +285,8 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
 if __name__ == "__main__":
     arguments = parse_arguments()
     if arguments.treated_sample:
-        treated_sample=arguments.treated_sample
+        treated_sample=Path(arguments.treated_sample)
+
     else:
         treated_sample= False
 
