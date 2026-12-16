@@ -146,11 +146,6 @@ def parse_arguments():
         default = ["Erlotinib", "Temozolomide", "Palbociclib"]
     )
 
-    parser.add_argument(
-        "--drug_info",
-        nargs = 2,
-        required = False,
-        help=("Drug information"))
 
     parser.add_argument(
         "--treated_tree",
@@ -162,13 +157,15 @@ def parse_arguments():
         "--drug",
         type=str,
         default="Erlotinib",
+        required = False,
         help="Single drug name to visualize (default: Erlotinib).",
     )
     parser.add_argument(
         "--concentrations",
         type=float,
         nargs="+",
-        default=[0.1, 1.0, 10.0],
+        default=[0.1, 1.0, 10.0, 25.0, 50.0],
+        required = False,
         help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0).",
     )
 
@@ -234,8 +231,9 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
         print("=== Graphing stage complete ===")
 
     if stage in {"modeling"}:
+        # Added by SRM
         print("\n=== Switching to treatment information Modeling Stage ===")
-        if not drug_info:
+        if not all([drug,  :
             sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
 
 
@@ -258,7 +256,7 @@ def run_pipeline(stage, skip_existing=False, create_model=True,
 if __name__ == "__main__":
     arguments = parse_arguments()
 
-    FILES = []
+
 
     #this should have all the options present here
     run_pipeline(
@@ -266,9 +264,8 @@ if __name__ == "__main__":
         skip_existing=arguments.skip_existing,
         create_model=arguments.create_model,
         model_drugs = arguments.model_drugs,
-        drug_info=arguments.drug_info,
-        treated_tree=arguments.treated_tree
-        drug=arguments.drug
+        treated_tree=arguments.treated_tree,
+        drug=arguments.drug,
         concentrations=arguments.concentrations
     )
 
