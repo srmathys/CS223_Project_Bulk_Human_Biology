@@ -70,9 +70,9 @@ def run_bubbletree_stage(files):
             scbt(file)
         except:
             print(f"scBubbleTree creation failed for {file.stem}")
-    return
+
   
-  def run_graphing_stage(FILES):
+def run_graphing_stage(FILES):
     from scbt2nx import scbt_to_nx
     for File in FILES:
         try:
@@ -80,7 +80,7 @@ def run_bubbletree_stage(files):
         except Exception:
             traceback.print_exc()
             print(f"NetworkX graph creation failed for {File.stem}")
-    return
+
 
 def run_drug_scoring(FILES, drugs, timestamp):
     from GDSC_drug_sensitivity_score import scoring
@@ -103,13 +103,11 @@ def run_model_creation(FILES, timestamp, test = False):
 
 def run_treatment_model(file, drug, timestamp):
     # drug is a tuple, with position 0 of name, 1 of conc
-    from pred_modeling import run_model, predict_to_graph, drug_dosed_graph, bt_graph
+    from pred_modeling import run_model, predict_to_graph
     # create_model( True, False, timestamp)
-    prediction = run_model(file, drug[0], timestamp)
+    prediction = run_model(file, drug, timestamp)
     G = predict_to_graph(file, prediction, timestamp)
-    G = drug_dosed_graph(drug[0], drug[1], G)
-    bt_graph(G,file, timestamp)
-    return
+    return G
 
 def run_plotly_visualization(treated_tree=None, drug="Erlotinib", concentrations=None):
     from drug_sensitivity_plotly import generate_drug_sensitivity_plotly
@@ -208,7 +206,7 @@ def parse_arguments():
 # ---------------------------------------------------------------------
 
 def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
-                 treated_sample=False, drugs=False, concentrations=False):
+                 treated_sample=False, drug=False, concentrations=False):
     """
     Run the selected pipeline stage.
 
@@ -278,7 +276,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
             parents=True,
             exist_ok=True,
         )
-        run_graph_stage(FILES)
+        run_graphing_stage(FILES)
         print("=== Graphing stage complete ===")
 
 
@@ -297,14 +295,15 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
         
      if stage in {"drug_response"}:
         print("\n=== Switching to treatment information Modeling Stage ===")
-        if not any([treated_sample, drugs, concentrations]) :
+        if not any([treated_sample, drug, concentrations]) :
             sys.exit("Please retry with correct variables and flags")
         else:
-            run_treatment_model(treated_sample,drug_info, timestamp)
+
+            G = run_treatment_model(treated_sample,drug, timestamp)
 
             print("\n=== Creating Plot from Model Stage ===")
             run_plotly_visualization(plot_model)
-            run_graphing_stage(FILES)
+
             print("\n=== NetworkX graph generation complete ===")
 
     return results
