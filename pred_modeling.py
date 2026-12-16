@@ -73,6 +73,7 @@ def drug_dosed_graph(
 
 # Matplotlib graphing mostly created through Claude prompting with variable
 # definition by SRM where G is being fed a networkx graph object
+# Currently unused
 def bt_graph(G, file, timestamp):
      root = next(n for n in G if G.in_degree(n) == 0)
      tips = [n for n in G if G.out_degree(n) == 0]
@@ -328,6 +329,7 @@ def run_model(FILE, DRUG, timestamp, model_name = None):
     return prediction
 
 
-
+if __name__ == "__main__":
+    print("<module_name> : is intended to be imported and not executed")
 
 
