@@ -102,7 +102,7 @@ def run_model_creation(FILES, timestamp, test = False):
   
 
 def run_treatment_model(file, drug, timestamp):
-    # drug is a tuple, with position 0 of name, 1 of conc
+    # this may be wrong. Remove if unneeded for carly's script
     from pred_modeling import run_model, predict_to_graph
     # create_model( True, False, timestamp)
     prediction = run_model(file, drug, timestamp)
@@ -302,7 +302,7 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
             G = run_treatment_model(treated_sample,drug, timestamp)
 
             print("\n=== Creating Plot from Model Stage ===")
-            run_plotly_visualization(plot_model)
+            run_plotly_visualization(G, drug, concentrations)
 
             print("\n=== NetworkX graph generation complete ===")
 
