@@ -181,6 +181,5 @@ def scbt_to_nx(file):
 
 
 
-# FILE_DIR = Path("./output/processed_data")
-# for file in FILE_DIR.iterdir():
-#     scbt_to_nx(file)
+if __name__ == "__main__":
+    print("scbt2nx : is intended to be imported and not executed")

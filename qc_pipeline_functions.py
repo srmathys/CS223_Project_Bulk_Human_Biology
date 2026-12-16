@@ -583,11 +583,5 @@ def run_qc_pipeline():
     return output_files
 
 
-# ---------------------------------------------------------------------
-# Direct execution
-# ---------------------------------------------------------------------
-
-# This allows the file to be imported by main.py without automatically
-# running the QC pipeline.
 if __name__ == "__main__":
-    run_qc_pipeline()
+    print("qc_pipeline_functions.py: is intended to be imported and not executed")

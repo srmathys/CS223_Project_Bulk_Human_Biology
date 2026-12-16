@@ -345,12 +345,5 @@ def run_pca_pipeline(
     return output_files
 
 
-# ---------------------------------------------------------------------
-# Direct execution
-# ---------------------------------------------------------------------
-
-# This allows main.py to import run_pca_pipeline() without
-# automatically recalculating PCA.
-
 if __name__ == "__main__":
-    run_pca_pipeline()
+    print("pca_pipeline_functions : is intended to be imported and not executed")

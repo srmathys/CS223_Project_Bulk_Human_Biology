@@ -508,4 +508,5 @@ def scoring(FILES,timestamp, DRUGS=["Erlotinib", "Temozolomide", "Palbociclib"])
         print(combined_summary.round(3))
 
 
-#if __name__ == "__main__":
+if __name__ == "__main__":
+    print("GDSC_drug_sensitivity_score : is intended to be imported and not executed")

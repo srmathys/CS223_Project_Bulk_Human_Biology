@@ -330,6 +330,6 @@ def run_model(FILE, DRUG, timestamp, model_name = None):
 
 
 if __name__ == "__main__":
-    print("<module_name> : is intended to be imported and not executed")
+    print("pred_modeling : is intended to be imported and not executed")
 
 

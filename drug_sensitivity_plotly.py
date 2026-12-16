@@ -347,5 +347,5 @@ def generate_drug_sensitivity_plotly(
     return out_html
 
 
-# if __name__ == "__main__":
-#     generate_drug_sensitivity_plotly(show_in_browser=True)
+if __name__ == "__main__":
+    print("drug_sensitivity_plotly : is intended to be imported and not executed")

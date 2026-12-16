@@ -112,7 +112,8 @@ def scbt(file, pca_val=None):
     """)
 
 
-
+if __name__ == "__main__":
+    print("py2r_scbt : is intended to be imported and not executed")
 
 
 
