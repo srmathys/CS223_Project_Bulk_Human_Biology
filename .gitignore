@@ -1,6 +1,8 @@
 .env
+.DS_Store
 data/
 output/
 .idea/
 __pycache__/
 *.pyc
+pbmc3k_leiden_assignment/.env
