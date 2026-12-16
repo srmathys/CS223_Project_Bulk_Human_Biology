@@ -9,7 +9,13 @@
 
 import argparse
 import os
+from pathlib import Path
+import sys
+import json
+#CH- added import json
 
+from datetime import datetime
+import traceback
 
 # ---------------------------------------------------------------------
 # Pipeline-stage functions
@@ -44,18 +50,66 @@ def run_pca_stage():
     return run_pca_pipeline()
 
 
-def run_marker_stage():
-    """
-    Run the preliminary marker-gene stage.
-    """
+def run_bubbletree_stage(files):
+    # Runs the scbubbletree creation and gene creations
+    from py2r_scbt import scbt
+    # takes entries in file names. Can be single or list
+    for file in files:
+        try:
+            scbt(file)
+        except:
+            print(f"scBubbleTree creation failed for {file.stem}")
 
-    from marker_pipeline_functions import (
-        run_marker_pipeline,
+  
+def run_graphing_stage(FILES):
+    from scbt2nx import scbt_to_nx
+    for File in FILES:
+        try:
+            scbt_to_nx(File)
+        except Exception:
+            traceback.print_exc()
+            print(f"NetworkX graph creation failed for {File.stem}")
+
+
+def run_drug_scoring(FILES, drugs, timestamp):
+    from GDSC_drug_sensitivity_score import scoring
+    try:
+        scoring(FILES, timestamp, drugs)
+    except Exception:
+        traceback.print_exc()
+        print("Drug Scoring Failed")
+        return None
+
+def run_model_creation(FILES, timestamp, test = False):
+    from pred_modeling import create_model
+    try:
+        create_model(FILES, timestamp, fit = True, test= test)
+    except Exception:
+        traceback.print_exc()
+        print("Model Creation Failed")
+    return
+  
+
+def run_treatment_model(file, drug, timestamp):
+    # this may be wrong. Remove if unneeded for carly's script
+    from pred_modeling import run_model, predict_to_graph
+    # create_model( True, False, timestamp)
+    prediction = run_model(file, drug, timestamp)
+    G = predict_to_graph(file, prediction, timestamp)
+    return G
+
+def run_plotly_visualization(treated_sample, G, drug, concentrations, timestamp):
+    from drug_sensitivity_plotly import generate_drug_sensitivity_plotly
+    return generate_drug_sensitivity_plotly(
+        treated_sample=treated_sample,
+        G = G,
+        drug=drug,
+        concentrations=concentrations,
+        timestamp=timestamp
     )
 
-    return run_marker_pipeline()
-
-
+  
+  
 # ---------------------------------------------------------------------
 # Command-line interface
 # ---------------------------------------------------------------------
@@ -76,13 +130,17 @@ def parse_arguments():
         choices=[
             "qc",
             "pca",
-            "markers",
+            "bubbletree",
+            "graph",
             "all",
+            "model",
+            "drug_response"
         ],
         default="all",
         help=(
             "Pipeline stage to run. "
-            "Default: all."
+            "Default: all (qc, pca, bubbletree and graph)."
+            "model allow for model creation, drug_response shifts to visualization mode"
         ),
     )
 
@@ -94,6 +152,42 @@ def parse_arguments():
         ),
     )
 
+    parser.add_argument(
+        "--create_model",
+        action="store_true",
+        help=("Whether to create model from pipeline when all is selected"))
+
+
+    parser.add_argument(
+        "--model_drugs",
+        nargs = "+",
+        default = ["Erlotinib", "Temozolomide", "Palbociclib"]
+    )
+
+    parser.add_argument(
+        "--treated_sample",
+        type = str,
+        required = False,
+        help = ("The file name to use for the treatment.")
+    )
+    
+    parser.add_argument(
+        "--drug",
+        type=str,
+        nargs = '?',
+        const = "Erlotinib",
+        required = False,
+        help="Single drug name to visualize (default: Erlotinib).",
+    )
+    
+    parser.add_argument(
+        "--concentrations",
+        type=float,
+        nargs="*",
+        help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0 25.0 50.0).",
+    )
+
+
     return parser.parse_args()
 
 
@@ -101,27 +195,51 @@ def parse_arguments():
 # Main pipeline function
 # ---------------------------------------------------------------------
 
-def run_pipeline(stage, skip_existing=False):
+def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
+                 treated_sample=False, drug=False, concentrations=False):
     """
     Run the selected pipeline stage.
 
     Stages are ordered as:
 
-    QC -> PCA/HVG -> markers
+    QC -> PCA/HVG -> graph
 
     The order matters because the PCA and marker stages use outputs
     created by earlier stages.
     """
+    # Using the default Data Folder (for SRM code blocks)
+    # Setting this up for directory checks
+    DATA_FOLDER = Path(__file__).parent/"data"
+    PROCESSED_PATH = Path(__file__).parent/"output/processed"
+    SCBT_PATH = Path(__file__).parent/"output/scbt"
+    NX_PATH = Path(__file__).parent/"output/networkx"
+    DRUG_INFO_PATH = Path(__file__).parent/"output/models/drug_info"
+    TRAINING_PATH = Path(__file__).parent/"output/models/training_matrix"
+    SCORING_PATH = Path(__file__).parent/"output/models/scoring"
+    PREDICTIONS_PATH = Path(__file__).parent/"output/predictions"
+    BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
+    PLOTLY_PATH = Path(__file__).parent/"output/plotly"
+
+    dirs = [DATA_FOLDER,PROCESSED_PATH,SCBT_PATH,NX_PATH,DRUG_INFO_PATH,
+            TRAINING_PATH,SCORING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH, PLOTLY_PATH]
+
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M")
+    # Creating a list of Path files to feed or loop through
+    FILES = sorted(DATA_FOLDER.glob("*.h5ad"))
 
     results = {}
 
     if stage in {"qc", "all"}:
         print("\n=== Starting QC stage ===")
-
+        # Making sure all the directories that we need exist
+        PROCESSED_PATH.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        # run the stage
         results["qc"] = run_qc_stage(
             skip_existing=skip_existing
         )
-
         print("=== QC stage complete ===")
 
     if stage in {"pca", "all"}:
@@ -131,12 +249,54 @@ def run_pipeline(stage, skip_existing=False):
 
         print("=== PCA/HVG stage complete ===")
 
-    if stage in {"markers", "all"}:
-        print("\n=== Starting marker stage ===")
+    if stage in {"bubbletree", "all"}:
+        #Modified by SRM
+        print("\n=== Starting Bubble Tree Clusters ===")
+        # Ensuring that the Directories I need exist
+        print("\n=== Confirming Directories ===")
+        SCBT_PATH.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        run_bubbletree_stage(FILES)
+        print("\n=== scBubbleTree generation complete ===")
 
-        results["markers"] = run_marker_stage()
+    if stage in {"graph", "all"}:
+        print("\n=== Converting scBubbleTrees to Graphs ===")
+        NX_PATH.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        run_graphing_stage(FILES)
+        print("=== Graphing stage complete ===")
 
-        print("=== Marker stage complete ===")
+
+    if create_model or stage in {"model"}:
+        print("\n=== Creating Model from Pipeline Stage ===")
+        for d in dirs:
+            if not d.is_dir():
+                print(f"Creating directory {d}")
+                d.mkdir(parents=True, exist_ok=True)
+        print("\n=== Getting Drug Scores ===")
+        run_drug_scoring(FILES, model_drugs, timestamp)
+        print("\n== Creating, Testing, and Fitting Model for Input Drugs ===")
+        run_model_creation(FILES, timestamp, test = True)
+        print("\n=== Model Testing and Fitting Completed ===")
+        
+    if stage in {"drug_response"}:
+        print("\n=== Switching to treatment information Modeling Stage ===")
+        if not any([treated_sample, drug, concentrations]) :
+            sys.exit("Please retry with correct variables and flags")
+        else:
+            PLOTLY_PATH.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+            print("\n=== Creating Plot from Model Stage ===")
+            G = run_treatment_model(treated_sample, drug, timestamp )
+            run_plotly_visualization(treated_sample, G, drug, concentrations, timestamp)
+
+            print("\n=== Interactive Graph Generation Complete ===")
 
     return results
 
@@ -147,8 +307,34 @@ def run_pipeline(stage, skip_existing=False):
 
 if __name__ == "__main__":
     arguments = parse_arguments()
+    if arguments.treated_sample:
+        treated_sample=Path(arguments.treated_sample)
+    else:
+        treated_sample= False
 
+    if arguments.drug:
+        drug = arguments.drug
+    else:
+        drug = False
+
+    if arguments.concentrations is not None:
+        if len(arguments.concentrations) == 0:
+            concentrations = [0.1,1.0,5.0,10.0,25.0,50.0]
+        else:
+            concentrations = arguments.concentrations
+    else:
+        concentrations = False
+
+    FILES = []
+
+    #this should have all the options present here
     run_pipeline(
         stage=arguments.stage,
         skip_existing=arguments.skip_existing,
+        create_model=arguments.create_model,
+        model_drugs = arguments.model_drugs,
+        treated_sample=treated_sample,
+        drug=drug,
+        concentrations= concentrations
     )
+
