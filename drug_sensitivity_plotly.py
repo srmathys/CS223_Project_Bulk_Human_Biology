@@ -22,26 +22,48 @@ COLORS = {
     "text":         "#111111",  # Black
 }
 
-#Finds coordinates for every node
+#Finds coordinates for every node from CH (minor adjustments with claude help for dendrogram -srm)
 def hierarchy_pos(G, root=None, width=2.0, vert_gap=0.18):
-    """Create coordinates {node: (x, y)} for a rooted directed tree."""
+    """Create coordinates {node: (x, y)} for a rooted directed tree.
+
+    Dendrogram layout: every leaf tip is placed on the same horizontal line,
+    evenly spaced along x; each internal node sits at its own depth and is
+    centered horizontally over its children.
+    """
     #locate top parents
     if root is None:
         root = [n for n, d in G.in_degree() if d == 0][0]
 
-    #
-    def _recurse(node, left, right, depth, pos):
-        pos[node] = ((left + right) / 2.0, -depth * vert_gap)
-        children = list(G.successors(node))
-        if children:
-            dx = (right - left) / len(children)
-            for i, child in enumerate(children):
-                _recurse(child, left + i * dx, left + (i + 1) * dx, depth + 1, pos)
+    # Depth of every node and number of leaves (to space the tips evenly)
+    depth = {root: 0}
+    stack = [root]
+    while stack:
+        n = stack.pop()
+        for c in G.successors(n):
+            depth[c] = depth[n] + 1
+            stack.append(c)
+    max_depth = max(depth.values())
+    n_leaves = sum(1 for n in depth if G.out_degree(n) == 0)
+    leaf_dx = width / max(n_leaves, 1)
+    tip_y = -max_depth * vert_gap
 
     pos = {}
-    _recurse(root, 0, width, 0, pos)
-    return pos
+    leaf_counter = [0]
 
+    def _recurse(node):
+        children = list(G.successors(node))
+        if not children:
+            # Tip: evenly spaced in x, all on the same y
+            pos[node] = ((leaf_counter[0] + 0.5) * leaf_dx, tip_y)
+            leaf_counter[0] += 1
+        else:
+            for child in children:
+                _recurse(child)
+            xs = [pos[c][0] for c in children]
+            pos[node] = ((min(xs) + max(xs)) / 2.0, -depth[node] * vert_gap)
+
+    _recurse(root)
+    return pos
 # Groups nodes into affected, not affected or internal buckets
 def _build_node_traces(G, pos, rf_lookup, drug, conc, visible=True):
     """Return [affected_trace, not_affected_trace, internal_trace] for one concentration."""
@@ -207,12 +229,14 @@ def generate_drug_sensitivity_plotly(
     root_node = [n for n, d in G.in_degree() if d == 0][0]
     pos = hierarchy_pos(G, root=root_node)
 
+# slight change from initial from CH from Claude Prompting -SRM
     edge_x, edge_y = [], []
     for u, v in G.edges():
         x0, y0 = pos[u]
         x1, y1 = pos[v]
-        edge_x += [x0, x1, None]
-        edge_y += [y0, y1, None]
+        # Right-angle elbow: horizontal at the parent's level, then vertical down to the child
+        edge_x += [x0, x1, x1, None]
+        edge_y += [y0, y0, y1, None]
 
     edge_trace = go.Scatter(
         x=edge_x, y=edge_y,
