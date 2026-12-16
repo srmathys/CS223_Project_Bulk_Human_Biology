@@ -109,13 +109,14 @@ def run_treatment_model(file, drug, timestamp):
     G = predict_to_graph(file, prediction, timestamp)
     return G
 
-def run_plotly_visualization(treated_sample, G, drug, concentrations):
+def run_plotly_visualization(treated_sample, G, drug, concentrations, timestamp):
     from drug_sensitivity_plotly import generate_drug_sensitivity_plotly
     return generate_drug_sensitivity_plotly(
         treated_sample=treated_sample,
         G = G,
         drug=drug,
         concentrations=concentrations,
+        timestamp=timestamp
     )
 
   
@@ -303,8 +304,8 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
                 exist_ok=True,
             )
             print("\n=== Creating Plot from Model Stage ===")
-            G= run_treatment_model(treated_sample, drug, timestamp )
-            run_plotly_visualization(treated_sample, G, drug, concentrations)
+            G = run_treatment_model(treated_sample, drug, timestamp )
+            run_plotly_visualization(treated_sample, G, drug, concentrations, timestamp)
 
             print("\n=== Interactive Graph Generation Complete ===")
 

@@ -167,6 +167,7 @@ def _build_node_traces(G, pos, rf_lookup, drug, conc, visible=True):
 #Build plot and output as HTML
 def generate_drug_sensitivity_plotly(
     G,
+    timestamp,
     treated_sample=None,
     drug="Erlotinib",
     concentrations=None,
@@ -194,7 +195,7 @@ def generate_drug_sensitivity_plotly(
     else:
         concentrations = [float(c) for c in concentrations]
 
-    output_filename = f"{treated_sample.stem}_{drug}_dose_response.html"
+    output_filename = f"{timestamp}_{treated_sample.stem}_{drug}_dose_response.html"
     os.makedirs(output_dir, exist_ok=True)
 
     # Load tree and extract predictions stored on tip nodes -not needed for main -srm
