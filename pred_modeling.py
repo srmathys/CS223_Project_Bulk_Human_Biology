@@ -1,8 +1,6 @@
 # coding: utf-8
 
-# Helper functions written by SRM
-# Adding the information required to do the predictive modeling
-#
+# Functions related to the model testing, building and use by Sharon Mathys (SRM)
 
 # Imports for general use
 import pandas as pd
@@ -10,12 +8,13 @@ import networkx as nx
 from pathlib import Path
 import pickle
 import sys
+
 # imports for predictive modeling
 from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 from scipy.stats import spearmanr
-from sklearn.metrics import r2_score
+from sklearn.metrics import r2_score, mean_absolute_error, root_mean_squared_error
 from sklearn.ensemble import RandomForestRegressor
-from datetime import datetime
+
 #imports for graphing portion
 import math
 import numpy as np
@@ -25,6 +24,7 @@ from matplotlib.patches import Patch
 
 
 # Helper Functions for Final Graphing and interactivity of Model Predictions
+# This was initially for graphing in matplotlib which was not interactive
 
 # To get the fractional kill efficiency
 def kill_efficiency(conc, lnIC50):
@@ -35,13 +35,12 @@ def kill_efficiency(conc, lnIC50):
     kill_efficiency = 1.0-viability
     return kill_efficiency
 
-
-
+# Adding model results and kill efficiencies to graph
+# Initially written by CH and Modified by SRM
 def drug_dosed_graph(
         drug_name: str,
         concentration_uM: float,
-        G: nx.Graph
-) -> nx.Graph:
+        G: nx.Graph):
 
     # Convert concentration to natural log (ln)
     if concentration_uM > 0:
@@ -55,7 +54,6 @@ def drug_dosed_graph(
 
     # Identify tip (leaf) nodes
     tip_nodes = [n for n, d in G.out_degree() if d == 0]
-
 
     # Compare ln(concentration) >= pred_IC50 at each tip node
     for node in tip_nodes:
@@ -92,6 +90,7 @@ def bt_graph(G, file, timestamp):
 
      pos, x = {}, 0.0
      prev_r = None
+     # Attempt to get all the bubbles on the same row and display like scbubbletree in r
      for n in (n for n in nx.dfs_preorder_nodes(G, root) if n in tipset):
          if prev_r is not None:
              x += prev_r + radius[n] + gap
@@ -111,6 +110,7 @@ def bt_graph(G, file, timestamp):
                cy += radius[child]  # stop at the top of the bubble
           ax.plot([px, cx, cx], [py, py, cy], color="gray", lw=1.5, zorder=1)
 
+    # Add different colors and labels to tips
      for n in tips:
         color = "red" if G.nodes[n].get("affected") else "tab:blue"
         ax.add_patch(Circle(pos[n], radius[n], fc=color, ec="black", lw=0.5, alpha=0.85, zorder=2))
@@ -129,6 +129,7 @@ def bt_graph(G, file, timestamp):
                loc="upper right", frameon=False)
      ax.axis("off")
      plt.title(f"{file.stem}")
+     # Save graph for later
      plt.savefig(f"./output/predictions/{file.stem}_{timestamp}.png")
      plt.show()
 
@@ -164,7 +165,7 @@ def predict_to_graph(FILE, prediction, timestamp):
 
         G.nodes[row.Index]["pred_lnIC50"]=row.pred_lnIC50
         G.nodes[row.Index]["pred_LINCS_reversal"]=row.pred_LINCS_reversal
-
+    # saves the prediction graph as a pickle to reopen later
     with open(f"./output/predictions/{FILE.stem}_{timestamp}_nx.pkl", "wb") as f:
         pickle.dump(G, f, protocol = pickle.HIGHEST_PROTOCOL)
     return G
@@ -176,9 +177,7 @@ def model_align(model, df):
                             fill_value=0)
     return df_aligned
 
-# Get the centroids as a dataframe for model to build
-
-
+# Create the
 def create_X(FILE, DRUG, RDKIT_PATH = None):
     if RDKIT_PATH is None:
         folder = Path("./output/models/drug_info")
@@ -244,16 +243,7 @@ def modeling_data(FILES, timestamp):
     y = full_df[["LN_IC50","LINCS_Reversal_Corr"]].copy()
     return X, y
 
-def model_test_separate(X, y, params):
-    targets = y.columns.tolist()
-    cv = KFold(n_splits=10, shuffle=True, random_state=42)
-    for t in targets:
-        rf = RandomForestRegressor(**params)
-
-        pred = cross_val_predict(rf, X, y[t], cv=cv)
-        print(t, "R2:", round(r2_score(y[t], pred), 3),
-              "Spearman:", round(spearmanr(y[t], pred)[0], 3))
-
+# Run testing on the parameters for the model being used
 def model_test(X, y, params):
     print("Test model performance")
     cv = KFold(n_splits=10, shuffle=True, random_state=42)
@@ -261,7 +251,8 @@ def model_test(X, y, params):
     pred = cross_val_predict(rf, X, y, cv=cv)
     for i, name in enumerate(y.columns):
         print( name,"R2:", round(r2_score(y.iloc[:,i], pred[:,i]), 3),
-          "Spearman:", round(spearmanr(y.iloc[:,i], pred[:,i])[0], 3))
+          "MAE:", round(mean_absolute_error(y.iloc[:,i], pred[:,i]), 3),
+        "RMSE:",round(root_mean_squared_error(y.iloc[:,i], pred[:,i]), 3),)
 
 
 
@@ -273,11 +264,14 @@ def model_fit(X, y, params):
     return rf
 
 # Helper function which saves the model for later use
+# specifically labels with timestamp for ease of visual use later
 def model_save(model, timestamp):
     # Save for future use using Pickle Find with timestamp
     with open(f"./output/models/{timestamp}_rfmodel.pkl", "wb") as f:
         pickle.dump(model, f, protocol = pickle.HIGHEST_PROTOCOL)
 
+# Loads a model file either direct from a call or the latest model created
+# returns the fitted Random Forest Regression model
 def model_load(file=None):
     if file is None:
         folder = Path("./output/models/")
@@ -291,6 +285,7 @@ def model_load(file=None):
         with open(f'./output/models/{file.stem}_rfmodel.pkl', 'rb') as f:
             rf = pickle.load(f)
     return rf
+
 
 def model_predict(model, X, node_ids):
     # Aligns input prior to run
