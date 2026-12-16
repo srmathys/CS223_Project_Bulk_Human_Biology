@@ -50,17 +50,6 @@ def run_pca_stage():
     return run_pca_pipeline()
 
 
-def run_marker_stage():
-    """
-    Run the preliminary marker-gene stage.
-    """
-
-    from marker_pipeline_functions import (
-        run_marker_pipeline,
-    )
-
-    return run_marker_pipeline()
-
 def run_bubbletree_stage(files):
     # Runs the scbubbletree creation and gene creations
     from py2r_scbt import scbt
