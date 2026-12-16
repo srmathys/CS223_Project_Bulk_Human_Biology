@@ -148,13 +148,11 @@ def generate_drug_sensitivity_plotly(
     drug="Erlotinib",
     concentrations=None,
     nx_dir="./output/networkx",
-    rf_dir="./output/models",
     output_dir="./output/plotly",
     show_in_browser=False,
 ):
     """Build and save the interactive scBubbleTree Plotly HTML for 1 drug across multiple concentrations."""
     nx_dir = Path(nx_dir)
-    rf_dir = Path(rf_dir)
 
     # Locate the NetworkX .pkl file
     if treated_tree:
@@ -165,13 +163,6 @@ def generate_drug_sensitivity_plotly(
             sys.exit(f"Error: No .pkl files found in {nx_dir}")
         nx_file = pkl_files[0]
 
-    # Locate matching random forest predictions .pkl file
-    rf_file = rf_dir / f"{nx_file.stem}.pkl"
-    if not rf_file.exists():
-        pkl_rf_files = sorted(rf_dir.glob("*.pkl"))
-        if not pkl_rf_files:
-            sys.exit(f"Error: No RF .pkl files found in {rf_dir}")
-        rf_file = pkl_rf_files[0]
 
     #Convert concentrations to floats
     if concentrations is None:
@@ -182,22 +173,25 @@ def generate_drug_sensitivity_plotly(
     output_filename = f"{nx_file.stem}_{drug}_dose_response.html"
     os.makedirs(output_dir, exist_ok=True)
 
-    # Load NetworkX and RF predictions from .pkl
+    # Load tree and extract predictions stored on tip nodes
     with open(nx_file, "rb") as f:
         G = pickle.load(f)
 
-    with open(rf_file, "rb") as f:
-        rf_obj = pickle.load(f)
+    rows = []
+    for node, attrs in G.nodes(data=True):
+        if attrs.get("is_tip") and ("pred_lcIC50" in attrs or "pred_lnIC50" in attrs):
+            ln_val = attrs.get("pred_lcIC50", attrs.get("pred_lnIC50"))
+            rows.append({
+                "node_id": int(attrs["label"]),
+                "pred_lnIC50": float(ln_val),
+                "pred_LINCS_reversal": float(attrs.get("pred_LINCS_reversal", 0.0)),
+            })
 
-    # Convert to df if stored as a dict/list or use directly if already a df
-    df_rf = rf_obj if isinstance(rf_obj, pd.DataFrame) else pd.DataFrame(rf_obj)
+    if not rows:
+        sys.exit(f"Error: No tip nodes with predicted IC50 found in {nx_file}")
 
-
-    # Convert IC50 representations
-    if "pred_lnIC50" in df_rf.columns and "ic50_uM" not in df_rf.columns:
-        df_rf["ic50_uM"] = np.exp(df_rf["pred_lnIC50"])
-    elif "ic50_uM" in df_rf.columns and "pred_lnIC50" not in df_rf.columns:
-        df_rf["pred_lnIC50"] = np.log(df_rf["ic50_uM"])
+    df_rf = pd.DataFrame(rows)
+    df_rf["ic50_uM"] = np.exp(df_rf["pred_lnIC50"])
 
     # Hill equation per concentration
     for conc in concentrations:
