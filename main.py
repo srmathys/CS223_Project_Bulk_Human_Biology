@@ -11,6 +11,9 @@ import argparse
 import os
 from pathlib import Path
 import sys
+import json
+#CH- added import json
+
 from datetime import datetime
 import traceback
 
@@ -65,11 +68,11 @@ def run_bubbletree_stage(files):
     for file in files:
         try:
             scbt(file)
-        except Exception:
-            traceback.print_exc()
+        except:
             print(f"scBubbleTree creation failed for {file.stem}")
-
-def run_graphing_stage(FILES):
+    return
+  
+  def run_graphing_stage(FILES):
     from scbt2nx import scbt_to_nx
     for File in FILES:
         try:
@@ -96,6 +99,7 @@ def run_model_creation(FILES, timestamp, test = False):
         traceback.print_exc()
         print("Model Creation Failed")
     return
+  
 
 def run_treatment_model(file, drug, timestamp):
     # drug is a tuple, with position 0 of name, 1 of conc
@@ -107,6 +111,16 @@ def run_treatment_model(file, drug, timestamp):
     bt_graph(G,file, timestamp)
     return
 
+def run_plotly_visualization(treated_tree=None, drug="Erlotinib", concentrations=None):
+    from drug_sensitivity_plotly import generate_drug_sensitivity_plotly
+    return generate_drug_sensitivity_plotly(
+        treated_tree=treated_tree,
+        drug=drug,
+        concentrations=concentrations,
+    )
+
+  
+  
 # ---------------------------------------------------------------------
 # Command-line interface
 # ---------------------------------------------------------------------
@@ -160,17 +174,42 @@ def parse_arguments():
         default = ["Erlotinib", "Temozolomide", "Palbociclib"]
     )
 
-    parser.add_argument(
-        "--drug_info",
-        nargs = 2,
-        default = ["Erlotinib", 25],
-        help=("Drug information: drug name than concentration in uM"))
 
     parser.add_argument(
         "--treated_sample",
         type = str,
         required = False,
         help = ("The name of the sample set (without extension) to use for the treatment.")
+    )
+    
+    parser.add_argument(
+        "--drug",
+        type=str,
+        default="Erlotinib",
+        required = False,
+        help="Single drug name to visualize (default: Erlotinib).",
+    )
+    
+    parser.add_argument(
+        "--concentrations",
+        type=float,
+        nargs="+",
+        default=[0.1, 1.0, 10.0, 25.0, 50.0],
+        required = False,
+        help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0).",
+    )
+    
+      parser.add_argument(
+          "--drug_info",
+          nargs = 2,
+          default = ["Erlotinib", 25],
+          help=("Drug information: drug name than concentration in uM"))
+
+      parser.add_argument(
+          "--treated_sample",
+          type = str,
+          required = False,
+          help = ("The name of the sample set (without extension) to use for the treatment.")
     )
 
     return parser.parse_args()
@@ -228,7 +267,9 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
 
     if stage in {"pca", "all"}:
         print("\n=== Starting PCA/HVG stage ===")
+
         results["pca"] = run_pca_stage()
+
         print("=== PCA/HVG stage complete ===")
 
     if stage in {"bubbletree", "all"}:
@@ -249,17 +290,8 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
             parents=True,
             exist_ok=True,
         )
-        run_graphing_stage(FILES)
-        print("\n=== NetworkX graph generation complete ===")
-
-    if stage in {"drug_response"}:
-        print("\n=== Switching to treatment information Modeling Stage ===")
-        if not drug_info:
-            sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
-        if not treated_sample:
-            sys.exit("Please retry with the sample file name")
-        run_treatment_model(treated_sample,drug_info, timestamp)
-
+        run_graph_stage(FILES)
+        print("=== Graphing stage complete ===")
 
 
     if create_model or stage in {"model"}:
@@ -274,6 +306,20 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
         print("\n== Creating, Testing, and Fitting Model for Input Drugs ===")
         run_model_creation(FILES, timestamp, test = True)
         print("\n=== Model Testing and Fitting Completed ===")
+        
+     if stage in {"drug_response"}:
+        print("\n=== Switching to treatment information Modeling Stage ===")
+        if not drug_info:
+            sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
+        if not treated_sample:
+            sys.exit("Please retry with the sample file name")
+        run_treatment_model(treated_sample,drug_info, timestamp)
+
+    if plot_model:
+        print("\n=== Creating Plot from Model Stage ===")
+        run_plotly_visualization(plot_model)
+        run_graphing_stage(FILES)
+        print("\n=== NetworkX graph generation complete ===")
 
     return results
 
@@ -303,6 +349,8 @@ if __name__ == "__main__":
         skip_existing=arguments.skip_existing,
         create_model=arguments.create_model,
         model_drugs = arguments.model_drugs,
-        drug_info=drug_info,
-        treated_sample=treated_sample
+        treated_tree=arguments.treated_tree,
+        drug=arguments.drug,
+        concentrations=arguments.concentrations
     )
+
