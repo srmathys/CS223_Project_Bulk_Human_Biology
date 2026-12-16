@@ -61,6 +61,8 @@ leiden
 project_directory/
 ├── data/
 │   └── input .h5ad files
+├── bulk_expression/
+│   └── GDSC bulk-expression input file
 ├── output/
 │   ├── processed/
 │   ├── scbt/
@@ -82,7 +84,11 @@ project_directory/
 ```
 
 The `data/` directory contains the input AnnData files. Generated results should be written to `output/` and its subdirectories.
+## Bulk-expression input
 
+The `bulk_expression/` directory must contain the GDSC bulk-expression file required for drug scoring and model creation.
+
+The main pipeline creates this directory if necessary, but the GDSC input file must be placed there before running the drug-scoring or model stages.
 ## Main pipeline entry point
 
 The complete pipeline is controlled through `main.py`.
