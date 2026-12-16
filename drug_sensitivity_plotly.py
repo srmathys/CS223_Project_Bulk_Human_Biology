@@ -313,7 +313,7 @@ def generate_drug_sensitivity_plotly(
 
     #Output html
     out_html = os.path.join(output_dir, output_filename)
-    fig.write_html(out_html, include_plotlyjs="cdn", full_html=True)
+    fig.write_html(out_html, include_plotlyjs="True", full_html=True)
     print(f"Saved -> {out_html}")
     if show_in_browser:
         fig.show()
