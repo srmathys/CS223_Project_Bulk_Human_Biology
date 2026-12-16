@@ -1,3 +1,4 @@
+# coding:utf-8
 # Authors: Anjali Chauhan, Carly Hilvert, Sharon Mathys
 # Class: CS223
 # Project: Making Bulk Human Biology Computable

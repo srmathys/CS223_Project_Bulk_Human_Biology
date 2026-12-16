@@ -1,4 +1,8 @@
 # coding: utf-8
+# Authors: Carly Hilvert and Leonard Wesley
+# Class: CS223
+# Project: Making Bulk Human Biology Computable
+# Script: Drug sensitivity scoring
 # This is the helper file to do the sensitivity scoring.
 # Modified from provided code from Dr. Leonard Wesley
 

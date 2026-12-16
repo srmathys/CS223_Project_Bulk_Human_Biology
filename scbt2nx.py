@@ -1,3 +1,10 @@
+# coding: utf-8
+# Author: Sharon Mathys
+# Class: CS 223
+# Project: Make Human Biology Computable
+# Script: Takes scBubbleTree exports and processed Anndata files
+# Creates a labeled NetworkX graph that exports out. By Sharon Mathys
+
 import pandas as pd
 import numpy as np
 import anndata as ad

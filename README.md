@@ -22,6 +22,10 @@ The pipeline can:
 
 ## Software requirements
 
+### Claude
+
+This pipeline utilizes Claude with Sonnet-5. You must install a working .env file with your own Anthropic API Key prior to analysis.
+
 ### Python
 
 The project was developed using Python 3.14. The Python version should match the project environment because several scientific packages may depend on specific Python versions.
@@ -29,16 +33,23 @@ The project was developed using Python 3.14. The Python version should match the
 Required Python packages include:
 
 ```text
+anndata
+anthropic
+chembl_webresource_client
+leidenalg==0.12.0
+matplotlib
+networkx
 numpy
 pandas
-anndata
-scanpy
-python-igraph
-leidenalg==0.12.0
-rpy2
-networkx
-chembl_webresource_client
 plotly
+python-dotenv
+python-igraph
+rdkit
+requests
+rpy2
+scanpy
+scikit-learn
+scipy
 ```
 
 Additional packages may be required by individual project modules, including `scipy`, `scikit-learn`, and `streamlit` if the interactive visualization application is used.
@@ -48,9 +59,9 @@ Additional packages may be required by individual project modules, including `sc
 The R installation must include:
 
 ```text
-Seurat
-scBubbletree
 leiden
+scBubbletree
+Seurat
 ```
 
 `rpy2` is used to connect the Python pipeline to R-based scBubbleTree functions.

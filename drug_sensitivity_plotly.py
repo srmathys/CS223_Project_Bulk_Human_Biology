@@ -1,3 +1,5 @@
+# coding:utf-8
+
 # Authors: Carly Hilvert
 # Class: CS223
 # Project: Making Bulk Human Biology Computable

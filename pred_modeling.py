@@ -1,6 +1,8 @@
 # coding: utf-8
-
-# Functions related to the model testing, building and use by Sharon Mathys (SRM)
+# Author: Sharon Mathys
+# Class: CS 223
+# Project: Make Human Biology Computable
+# Script: Functions related to the model testing, building and use
 
 # Imports for general use
 import pandas as pd

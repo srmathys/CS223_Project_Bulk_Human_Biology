@@ -1,9 +1,9 @@
 # coding: utf-8
-
-# Helper file programmed by Sharon
-# The linkage file that runs as part of the main
-# It will take the processed data file in output
-# run scbubbletree and save the information as csv files
+# Author: Sharon Mathys
+# Class: CS 223
+# Project: Make Human Biology Computable
+# Script: It will take the processed data file in output
+# run scBubbletree and save the information as csv files
 
 import anndata as ad
 import numpy as np

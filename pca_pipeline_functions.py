@@ -1,3 +1,4 @@
+# coding: utf-8
 # Author: Anjali Chauhan
 # Class: CS223
 # Project: Making Bulk Human Biology Computable
