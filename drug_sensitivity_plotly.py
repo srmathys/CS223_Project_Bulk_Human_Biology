@@ -144,7 +144,8 @@ def _build_node_traces(G, pos, rf_lookup, drug, conc, visible=True):
 
 #Build plot and output as HTML
 def generate_drug_sensitivity_plotly(
-    treated_tree=None,
+    G,
+    treated_sample=None,
     drug="Erlotinib",
     concentrations=None,
     nx_dir="./output/networkx",
@@ -152,17 +153,18 @@ def generate_drug_sensitivity_plotly(
     show_in_browser=False,
 ):
     """Build and save the interactive scBubbleTree Plotly HTML for 1 drug across multiple concentrations."""
-    nx_dir = Path(nx_dir)
+    # commented out code not used in main pipeline -SRM
+    # nx_dir = Path(nx_dir)
 
-    # Locate the NetworkX .pkl file
-    if treated_tree:
-        nx_file = nx_dir / f"{treated_tree}.pkl"
-    else:
-        pkl_files = sorted(nx_dir.glob("*.pkl"))
-        if not pkl_files:
-            sys.exit(f"Error: No .pkl files found in {nx_dir}")
-        nx_file = pkl_files[0]
-
+    # # Locate the NetworkX .pkl file
+    # if treated_sample:
+    #     nx_file = nx_dir / f"{treated_sample.stem}_nx.pkl"
+    # else:
+    #     pkl_files = sorted(nx_dir.glob("*.pkl"))
+    #     if not pkl_files:
+    #         sys.exit(f"Error: No .pkl files found in {nx_dir}")
+    #     nx_file = pkl_files[0]
+    #
 
     #Convert concentrations to floats
     if concentrations is None:
@@ -170,12 +172,12 @@ def generate_drug_sensitivity_plotly(
     else:
         concentrations = [float(c) for c in concentrations]
 
-    output_filename = f"{nx_file.stem}_{drug}_dose_response.html"
+    output_filename = f"{treated_sample.stem}_{drug}_dose_response.html"
     os.makedirs(output_dir, exist_ok=True)
 
-    # Load tree and extract predictions stored on tip nodes
-    with open(nx_file, "rb") as f:
-        G = pickle.load(f)
+    # Load tree and extract predictions stored on tip nodes -not needed for main -srm
+    # with open(nx_file, "rb") as f:
+    #     G = pickle.load(f)
 
     rows = []
     for node, attrs in G.nodes(data=True):
@@ -188,7 +190,7 @@ def generate_drug_sensitivity_plotly(
             })
 
     if not rows:
-        sys.exit(f"Error: No tip nodes with predicted IC50 found in {nx_file}")
+        sys.exit(f"Error: No tip nodes with predicted IC50 found in Graph")
 
     df_rf = pd.DataFrame(rows)
     df_rf["ic50_uM"] = np.exp(df_rf["pred_lnIC50"])

@@ -109,10 +109,11 @@ def run_treatment_model(file, drug, timestamp):
     G = predict_to_graph(file, prediction, timestamp)
     return G
 
-def run_plotly_visualization(treated_tree=None, drug="Erlotinib", concentrations=None):
+def run_plotly_visualization(treated_sample, G, drug, concentrations):
     from drug_sensitivity_plotly import generate_drug_sensitivity_plotly
     return generate_drug_sensitivity_plotly(
-        treated_tree=treated_tree,
+        treated_sample=treated_sample,
+        G = G,
         drug=drug,
         concentrations=concentrations,
     )
@@ -183,7 +184,8 @@ def parse_arguments():
     parser.add_argument(
         "--drug",
         type=str,
-        default="Erlotinib",
+        nargs = '?',
+        const = "Erlotinib",
         required = False,
         help="Single drug name to visualize (default: Erlotinib).",
     )
@@ -191,10 +193,8 @@ def parse_arguments():
     parser.add_argument(
         "--concentrations",
         type=float,
-        nargs="+",
-        default=[0.1, 1.0, 10.0, 25.0, 50.0],
-        required = False,
-        help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0, 25.0, 50.0).",
+        nargs="*",
+        help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0 25.0 50.0).",
     )
 
 
@@ -228,9 +228,10 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
     SCORING_PATH = Path(__file__).parent/"output/models/scoring"
     PREDICTIONS_PATH = Path(__file__).parent/"output/predictions"
     BULK_EXP_PATH = Path(__file__).parent/"bulk_expression"
+    PLOTLY_PATH = Path(__file__).parent/"output/plotly"
 
     dirs = [DATA_FOLDER,PROCESSED_PATH,SCBT_PATH,NX_PATH,DRUG_INFO_PATH,
-            TRAINING_PATH,SCORING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH]
+            TRAINING_PATH,SCORING_PATH,PREDICTIONS_PATH,BULK_EXP_PATH, PLOTLY_PATH]
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     # Creating a list of Path files to feed or loop through
@@ -286,25 +287,26 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
             if not d.is_dir():
                 print(f"Creating directory {d}")
                 d.mkdir(parents=True, exist_ok=True)
-
         print("\n=== Getting Drug Scores ===")
         run_drug_scoring(FILES, model_drugs, timestamp)
         print("\n== Creating, Testing, and Fitting Model for Input Drugs ===")
         run_model_creation(FILES, timestamp, test = True)
         print("\n=== Model Testing and Fitting Completed ===")
         
-     if stage in {"drug_response"}:
+    if stage in {"drug_response"}:
         print("\n=== Switching to treatment information Modeling Stage ===")
         if not any([treated_sample, drug, concentrations]) :
             sys.exit("Please retry with correct variables and flags")
         else:
-
-            G = run_treatment_model(treated_sample,drug, timestamp)
-
+            PLOTLY_PATH.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
             print("\n=== Creating Plot from Model Stage ===")
-            run_plotly_visualization(G, drug, concentrations)
+            G= run_treatment_model(treated_sample, drug, timestamp )
+            run_plotly_visualization(treated_sample, G, drug, concentrations)
 
-            print("\n=== NetworkX graph generation complete ===")
+            print("\n=== Interactive Graph Generation Complete ===")
 
     return results
 
@@ -325,8 +327,11 @@ if __name__ == "__main__":
     else:
         drug = False
 
-    if arguments.concentrations:
-        concentrations = arguments.concentrations
+    if arguments.concentrations is not None:
+        if len(arguments.concentrations) == 0:
+            concentrations = [0.1,1.0,5.0,10.0,25.0,50.0]
+        else:
+            concentrations = arguments.concentrations
     else:
         concentrations = False
 
