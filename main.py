@@ -168,18 +168,18 @@ def parse_arguments():
         action="store_true",
         help=("Whether to create model from pipeline when all is selected"))
 
+
     parser.add_argument(
         "--model_drugs",
         nargs = "+",
         default = ["Erlotinib", "Temozolomide", "Palbociclib"]
     )
 
-
     parser.add_argument(
         "--treated_sample",
         type = str,
         required = False,
-        help = ("The name of the sample set (without extension) to use for the treatment.")
+        help = ("The file name to use for the treatment.")
     )
     
     parser.add_argument(
@@ -196,21 +196,9 @@ def parse_arguments():
         nargs="+",
         default=[0.1, 1.0, 10.0, 25.0, 50.0],
         required = False,
-        help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0).",
+        help="One or more concentrations in uM (e.g. --concentrations 0.1 1.0 5.0 10.0, 25.0, 50.0).",
     )
-    
-      parser.add_argument(
-          "--drug_info",
-          nargs = 2,
-          default = ["Erlotinib", 25],
-          help=("Drug information: drug name than concentration in uM"))
 
-      parser.add_argument(
-          "--treated_sample",
-          type = str,
-          required = False,
-          help = ("The name of the sample set (without extension) to use for the treatment.")
-    )
 
     return parser.parse_args()
 
@@ -220,7 +208,7 @@ def parse_arguments():
 # ---------------------------------------------------------------------
 
 def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
-                 drug_info = False, treated_sample = False):
+                 treated_sample=False, drugs=False, concentrations=False):
     """
     Run the selected pipeline stage.
 
@@ -309,17 +297,15 @@ def run_pipeline(stage, model_drugs, skip_existing=False, create_model=True,
         
      if stage in {"drug_response"}:
         print("\n=== Switching to treatment information Modeling Stage ===")
-        if not drug_info:
-            sys.exit("Please retry with the drug information entered as --drug_info name conc(in uM)")
-        if not treated_sample:
-            sys.exit("Please retry with the sample file name")
-        run_treatment_model(treated_sample,drug_info, timestamp)
+        if not any([treated_sample, drugs, concentrations]) :
+            sys.exit("Please retry with correct variables and flags")
+        else:
+            run_treatment_model(treated_sample,drug_info, timestamp)
 
-    if plot_model:
-        print("\n=== Creating Plot from Model Stage ===")
-        run_plotly_visualization(plot_model)
-        run_graphing_stage(FILES)
-        print("\n=== NetworkX graph generation complete ===")
+            print("\n=== Creating Plot from Model Stage ===")
+            run_plotly_visualization(plot_model)
+            run_graphing_stage(FILES)
+            print("\n=== NetworkX graph generation complete ===")
 
     return results
 
@@ -332,14 +318,18 @@ if __name__ == "__main__":
     arguments = parse_arguments()
     if arguments.treated_sample:
         treated_sample=Path(arguments.treated_sample)
-
     else:
         treated_sample= False
 
-    if arguments.drug_info:
-        drug_info = arguments.drug_info
+    if arguments.drug:
+        drug = arguments.drug
     else:
-        drug_info = False
+        drug = False
+
+    if arguments.concentrations:
+        concentrations = arguments.concentrations
+    else:
+        concentrations = False
 
     FILES = []
 
@@ -349,8 +339,8 @@ if __name__ == "__main__":
         skip_existing=arguments.skip_existing,
         create_model=arguments.create_model,
         model_drugs = arguments.model_drugs,
-        treated_tree=arguments.treated_tree,
-        drug=arguments.drug,
-        concentrations=arguments.concentrations
+        treated_sample=treated_sample,
+        drug=drug,
+        concentrations= concentrations
     )
 
