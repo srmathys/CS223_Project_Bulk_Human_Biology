@@ -260,3 +260,6 @@ Before running the complete pipeline, check that:
 - scBubbleTree is installed in R
 - output directories are writable
 - sufficient memory and disk space are available
+
+## Github Repo
+https://github.com/srmathys/CS223_Project_Bulk_Human_Biology
